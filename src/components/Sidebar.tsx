@@ -273,7 +273,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab, onO
                   <span className="font-mono text-red-700 font-bold truncate">{currentUser.memberId}</span>
                   <span className="text-slate-300">&bull;</span>
                   <span className="text-slate-500 font-medium truncate">
-                    {currentUser.role === 'admin' ? 'Dewan Guru' : `Sabuk ${currentUser.beltRank}`}
+                    {currentUser.role === 'admin' ? 'Dewan Guru' : currentUser.role === 'pelatih' ? 'Pelatih' : `Sabuk ${currentUser.beltRank}`}
                   </span>
                 </div>
               </div>

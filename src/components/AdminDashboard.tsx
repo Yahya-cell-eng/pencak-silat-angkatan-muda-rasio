@@ -780,11 +780,11 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
 
   // Preset Photos
   const presetPhotos = [
-    { label: 'Jurus & Latihan', url: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=800&auto=format&fit=crop&q=80' },
-    { label: 'Fisik & UKT', url: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=800&auto=format&fit=crop&q=80' },
-    { label: 'Kejuaraan & Tanding', url: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=800&auto=format&fit=crop&q=80' },
-    { label: 'Padepokan & Dojo', url: 'https://images.unsplash.com/photo-1517438322307-e67111335449?w=800&auto=format&fit=crop&q=80' },
-    { label: 'Seni Silat Nusantara', url: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=800&auto=format&fit=crop&q=80' }
+    { label: 'Jurus & Latihan', url: '/images/pamur-showcase.jpg' },
+    { label: 'Fisik & UKT', url: '/images/pamur-ukt.jpg' },
+    { label: 'Kejuaraan & Tanding', url: '/images/pamur-tanding.jpg' },
+    { label: 'Padepokan & Dojo', url: '/images/pamur-showcase.jpg' },
+    { label: 'Lambang Resmi PAMUR', url: '/images/pamur-logo.jpg' }
   ];
 
   // Helper to open new article modal with fresh state
@@ -1263,7 +1263,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
               </div>
               <div className="text-2xl font-bold text-slate-900 font-serif">{users.length}</div>
               <div className="text-[11px] text-slate-500">
-                {users.filter(u => u.role === 'admin').length} Admin &bull; {users.filter(u => u.role === 'anggota').length} Anggota
+                {users.filter(u => u.role === 'admin').length} Admin &bull; {users.filter(u => u.role === 'pelatih').length} Pelatih &bull; {users.filter(u => u.role === 'anggota').length} Anggota
               </div>
             </div>
 
@@ -3465,8 +3465,8 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                   <label className="block text-xs font-semibold text-slate-700">Pilihan Lambang / Badge Preset:</label>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      { label: 'Lambang Resmi PAMUR', url: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=200&auto=format&fit=crop&q=80' },
-                      { label: 'Badge Tradisi Silat', url: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=200&auto=format&fit=crop&q=80' }
+                      { label: 'Lambang Resmi PAMUR', url: '/images/pamur-logo.jpg' },
+                      { label: 'Banner Tradisi Silat', url: '/images/pamur-showcase.jpg' }
                     ].map((p, idx) => (
                       <button
                         key={idx}
@@ -4194,6 +4194,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
             >
               <option value="Semua">Semua Peran (Role)</option>
               <option value="admin">Admin Saja</option>
+              <option value="pelatih">Pelatih Saja</option>
               <option value="anggota">Anggota Saja</option>
             </select>
           </div>
@@ -4253,9 +4254,11 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                           <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                             user.role === 'admin'
                               ? 'bg-red-50 text-red-700 border border-red-100'
+                              : user.role === 'pelatih'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : 'bg-slate-100 text-slate-700 border border-slate-200'
                           }`}>
-                            {user.role === 'admin' ? 'Dewan Guru (Admin)' : 'Pesilat (Anggota)'}
+                            {user.role === 'admin' ? 'Dewan Guru (Admin)' : user.role === 'pelatih' ? 'Pelatih Ranting' : 'Pesilat (Anggota)'}
                           </span>
                         </td>
 
@@ -4477,6 +4480,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                         className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-red-700 focus:bg-white font-bold text-red-700"
                       >
                         <option value="anggota">Pesilat (Anggota)</option>
+                        <option value="pelatih">Pelatih Cabang / Ranting</option>
                         <option value="admin">Dewan Guru / Admin</option>
                       </select>
                     </div>
@@ -4702,6 +4706,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                         className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-red-700 focus:bg-white font-bold text-red-700"
                       >
                         <option value="anggota">Anggota</option>
+                        <option value="pelatih">Pelatih</option>
                         <option value="admin">Admin</option>
                       </select>
                     </div>
@@ -5367,7 +5372,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                             setArtImageUrl(e.target.value);
                             setArticleImageSizeKb(null);
                           }}
-                          placeholder="https://images.unsplash.com/..."
+                          placeholder="https://domain.com/gambar-artikel.jpg"
                           className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-red-700"
                         />
                         <div className="flex flex-wrap items-center gap-2">

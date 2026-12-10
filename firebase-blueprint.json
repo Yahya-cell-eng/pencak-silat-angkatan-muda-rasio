@@ -2,23 +2,39 @@
   "entities": {
     "User": {
       "title": "User",
-      "description": "Akun anggota dan pengurus perguruan silat PAMUR",
+      "description": "Akun anggota, pelatih, dan admin perguruan silat PAMUR",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
         "name": { "type": "string", "maxLength": 150 },
         "email": { "type": "string", "maxLength": 150 },
-        "role": { "type": "string", "enum": ["admin", "anggota", "pelatih"] },
+        "role": { "type": "string", "enum": ["admin", "pelatih", "anggota"] },
         "beltRank": { "type": "string", "maxLength": 50 },
         "memberId": { "type": "string", "maxLength": 50 },
         "phone": { "type": "string", "maxLength": 30 },
         "branch": { "type": "string", "maxLength": 100 },
         "joinDate": { "type": "string", "maxLength": 30 },
-        "avatar": { "type": "string", "maxLength": 100000 },
+        "status": { "type": "string", "enum": ["active", "inactive", "pending"] },
+        "avatar": { "type": "string", "maxLength": 500000 },
         "emergencyContact": { "type": "string", "maxLength": 150 },
         "password": { "type": "string", "maxLength": 100 }
       },
       "required": ["id", "name", "email", "role", "beltRank", "memberId", "phone", "branch", "joinDate", "password"]
+    },
+    "BranchInfo": {
+      "title": "BranchInfo",
+      "description": "Data cabang dan ranting latihan Perguruan Pencak Silat PAMUR",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 150 },
+        "city": { "type": "string", "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 300 },
+        "headCoach": { "type": "string", "maxLength": 150 },
+        "contact": { "type": "string", "maxLength": 50 },
+        "memberCount": { "type": "number" }
+      },
+      "required": ["id", "name", "city", "address", "headCoach", "contact", "memberCount"]
     },
     "Article": {
       "title": "Article",
@@ -27,24 +43,21 @@
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
         "title": { "type": "string", "maxLength": 250 },
-        "slug": { "type": "string", "maxLength": 250 },
         "category": { "type": "string", "maxLength": 100 },
         "excerpt": { "type": "string", "maxLength": 500 },
-        "content": { "type": "string", "maxLength": 20000 },
-        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "content": { "type": "string", "maxLength": 30000 },
+        "imageUrl": { "type": "string", "maxLength": 500000 },
         "author": { "type": "string", "maxLength": 150 },
-        "authorRole": { "type": "string", "maxLength": 100 },
         "createdAt": { "type": "string", "maxLength": 50 },
-        "readTime": { "type": "string", "maxLength": 30 },
         "tags": { "type": "array" },
-        "published": { "type": "boolean" },
-        "likes": { "type": "number" }
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "views": { "type": "number" }
       },
-      "required": ["id", "title", "slug", "category", "excerpt", "content", "imageUrl", "author", "authorRole", "createdAt"]
+      "required": ["id", "title", "category", "excerpt", "content", "imageUrl", "author", "createdAt", "status"]
     },
     "TrainingSchedule": {
       "title": "TrainingSchedule",
-      "description": "Jadwal kegiatan latihan silat",
+      "description": "Jadwal kegiatan latihan silat PAMUR",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
@@ -56,18 +69,19 @@
         "timeEnd": { "type": "string", "maxLength": 20 },
         "location": { "type": "string", "maxLength": 250 },
         "coach": { "type": "string", "maxLength": 150 },
+        "targetBelt": { "type": "string", "maxLength": 100 },
         "category": { "type": "string", "maxLength": 100 },
-        "targetBelts": { "type": "array" },
         "maxQuota": { "type": "number" },
-        "registeredCount": { "type": "number" },
+        "currentEnrolled": { "type": "number" },
         "requirements": { "type": "string", "maxLength": 500 },
-        "status": { "type": "string", "enum": ["open", "full", "completed", "cancelled"] }
+        "description": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["buka", "tutup", "dibatalkan"] }
       },
-      "required": ["id", "title", "branch", "day", "date", "timeStart", "timeEnd", "location", "coach", "category", "maxQuota", "registeredCount", "status"]
+      "required": ["id", "title", "branch", "day", "date", "timeStart", "timeEnd", "location", "coach", "category", "maxQuota", "currentEnrolled", "status"]
     },
     "TrainingRegistration": {
       "title": "TrainingRegistration",
-      "description": "Data pendaftaran sesi latihan online dan tiket",
+      "description": "Data pendaftaran sesi latihan online dan e-tiket",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
@@ -76,6 +90,7 @@
         "userName": { "type": "string", "maxLength": 150 },
         "userMemberId": { "type": "string", "maxLength": 50 },
         "userBelt": { "type": "string", "maxLength": 50 },
+        "userPhone": { "type": "string", "maxLength": 30 },
         "scheduleTitle": { "type": "string", "maxLength": 250 },
         "scheduleDate": { "type": "string", "maxLength": 50 },
         "scheduleTime": { "type": "string", "maxLength": 50 },
@@ -83,33 +98,32 @@
         "location": { "type": "string", "maxLength": 250 },
         "registeredAt": { "type": "string", "maxLength": 50 },
         "ticketCode": { "type": "string", "maxLength": 50 },
-        "status": { "type": "string", "enum": ["Terkonfirmasi", "Hadir", "Batal"] },
+        "status": { "type": "string", "enum": ["Terkonfirmasi", "Hadir", "Dibatalkan"] },
         "notes": { "type": "string", "maxLength": 500 }
       },
       "required": ["id", "scheduleId", "userId", "userName", "userMemberId", "userBelt", "scheduleTitle", "scheduleDate", "scheduleTime", "branch", "location", "registeredAt", "ticketCode", "status"]
     },
     "AppConfig": {
       "title": "AppConfig",
-      "description": "Pengaturan identitas aplikasi, logo, dan kontrol fitur PAMUR",
+      "description": "Pengaturan identitas aplikasi, logo, KTA, formulir pendaftaran, dan kontrol fitur PAMUR",
       "type": "object",
       "properties": {
         "appName": { "type": "string", "maxLength": 200 },
         "shortName": { "type": "string", "maxLength": 100 },
+        "orgSubtitle": { "type": "string", "maxLength": 250 },
         "slogan": { "type": "string", "maxLength": 300 },
-        "logoUrl": { "type": "string", "maxLength": 50000 },
-        "themeColor": { "type": "string", "maxLength": 50 },
+        "logoUrl": { "type": "string", "maxLength": 500000 },
+        "secretariatAddress": { "type": "string", "maxLength": 300 },
+        "ketuaUmum": { "type": "string", "maxLength": 150 },
+        "ktaSignatureTitle": { "type": "string", "maxLength": 150 },
         "enablePublicRegistration": { "type": "boolean" },
-        "enableTrainingRegistration": { "type": "boolean" },
-        "enableDigitalKTA": { "type": "boolean" },
-        "enableETicket": { "type": "boolean" },
-        "enableArticles": { "type": "boolean" },
+        "enableOnlineTraining": { "type": "boolean" },
         "showAnnouncement": { "type": "boolean" },
         "announcementText": { "type": "string", "maxLength": 500 },
-        "address": { "type": "string", "maxLength": 300 },
         "phone": { "type": "string", "maxLength": 50 },
         "email": { "type": "string", "maxLength": 100 }
       },
-      "required": ["appName", "shortName", "slogan", "enablePublicRegistration", "enableTrainingRegistration", "enableDigitalKTA", "enableETicket", "enableArticles"]
+      "required": ["appName", "slogan", "enablePublicRegistration"]
     },
     "BeltInfo": {
       "title": "BeltInfo",
@@ -136,11 +150,12 @@
         "id": { "type": "string", "maxLength": 128 },
         "title": { "type": "string", "maxLength": 200 },
         "description": { "type": "string", "maxLength": 1000 },
-        "imageUrl": { "type": "string", "maxLength": 2000 },
+        "imageUrl": { "type": "string", "maxLength": 500000 },
         "category": { "type": "string", "maxLength": 100 },
         "date": { "type": "string", "maxLength": 50 },
         "location": { "type": "string", "maxLength": 200 },
-        "author": { "type": "string", "maxLength": 100 },
+        "uploadedBy": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "maxLength": 50 },
         "likes": { "type": "number" },
         "tags": { "type": "array" }
       },
@@ -176,17 +191,44 @@
         "otpVerified": { "type": "boolean" },
         "method": { "type": "string", "enum": ["otp", "admin_manual"] }
       },
-      "required": ["id", "userId", "userName", "status"]
+      "required": ["id", "status"]
+    },
+    "StudentEvaluation": {
+      "title": "StudentEvaluation",
+      "description": "Rekam absensi latihan dan penilaian kemajuan siswa PAMUR oleh pelatih atau admin",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 150 },
+        "studentMemberId": { "type": "string", "maxLength": 50 },
+        "branch": { "type": "string", "maxLength": 100 },
+        "beltRank": { "type": "string", "maxLength": 50 },
+        "evaluatorId": { "type": "string", "maxLength": 128 },
+        "evaluatorName": { "type": "string", "maxLength": 150 },
+        "evaluatorRole": { "type": "string", "enum": ["admin", "pelatih"] },
+        "date": { "type": "string", "maxLength": 30 },
+        "sessionTitle": { "type": "string", "maxLength": 200 },
+        "attendanceStatus": { "type": "string", "enum": ["Hadir", "Izin", "Alpha"] },
+        "teknikScore": { "type": "number" },
+        "fisikScore": { "type": "number" },
+        "disiplinScore": { "type": "number" },
+        "tandingScore": { "type": "number" },
+        "averageScore": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAtTimestamp": { "type": "number" }
+      },
+      "required": ["id", "studentId", "studentName", "evaluatorId", "evaluatorName", "evaluatorRole", "date", "sessionTitle", "attendanceStatus", "teknikScore", "fisikScore", "disiplinScore", "tandingScore", "averageScore", "createdAtTimestamp"]
     }
   },
   "firestore": {
     "/settings/{settingId}": {
       "schema": "AppConfig",
-      "description": "Koleksi konfigurasi sistem dan logo perguruan"
+      "description": "Koleksi konfigurasi sistem, KTA, formulir pendaftaran, dan logo perguruan"
     },
     "/users/{userId}": {
       "schema": "User",
-      "description": "Koleksi data anggota dan admin PAMUR"
+      "description": "Koleksi data anggota, pelatih, dan admin PAMUR"
     },
     "/articles/{articleId}": {
       "schema": "Article",
@@ -219,6 +261,10 @@
     "/gallery_photos/{photoId}": {
       "schema": "GalleryPhoto",
       "description": "Koleksi foto galeri dokumentasi kegiatan"
+    },
+    "/student_evaluations/{evaluationId}": {
+      "schema": "StudentEvaluation",
+      "description": "Koleksi absensi latihan dan penilaian kemajuan siswa oleh pelatih atau admin"
     }
   }
 }

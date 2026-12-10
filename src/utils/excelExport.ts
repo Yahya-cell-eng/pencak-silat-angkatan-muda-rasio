@@ -13,7 +13,7 @@ export const ALL_MEMBER_EXPORT_COLUMNS: MemberExportColumn[] = [
   { id: 'no', label: 'No.', default: true, width: 6, getValue: (_, idx) => idx + 1 },
   { id: 'memberId', label: 'Nomor Induk Anggota (NIA / PMR ID)', default: true, width: 22, getValue: (u) => u.memberId || '-' },
   { id: 'name', label: 'Nama Lengkap', default: true, width: 28, getValue: (u) => u.name },
-  { id: 'role', label: 'Peran (Role)', default: true, width: 20, getValue: (u) => u.role === 'admin' ? 'Dewan Guru (Admin)' : 'Pesilat (Anggota)' },
+  { id: 'role', label: 'Peran (Role)', default: true, width: 20, getValue: (u) => u.role === 'admin' ? 'Dewan Guru (Admin)' : u.role === 'pelatih' ? 'Pelatih Cabang' : 'Pesilat (Anggota)' },
   { id: 'beltRank', label: 'Tingkat Sabuk', default: true, width: 16, getValue: (u) => u.beltRank ? `Sabuk ${u.beltRank}` : 'Sabuk Putih' },
   { id: 'branch', label: 'Ranting / Unit Latihan', default: true, width: 26, getValue: (u) => u.branch || 'Cabang Gresik' },
   { id: 'joinYear', label: 'Tahun Masuk (Angkatan)', default: true, width: 18, getValue: (u) => u.joinYear || (u.joinDate ? u.joinDate.split('-')[0] : '-') },

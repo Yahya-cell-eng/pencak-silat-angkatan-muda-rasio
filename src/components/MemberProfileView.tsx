@@ -28,10 +28,12 @@ import {
   Phone,
   Heart,
   FileText,
-  X
+  X,
+  BarChart3
 } from 'lucide-react';
 import { ProfilePhotoUploader } from './ProfilePhotoUploader';
 import { compressImageToDataUrl } from '../utils/imageCompressor';
+import { AttendanceStatsChart } from './AttendanceStatsChart';
 
 interface MemberProfileViewProps {
   onGoToSchedules?: () => void;
@@ -48,9 +50,23 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   onOpenAuth
 }) => {
   const { currentUser, updateProfile, changePassword, isAdmin } = useAuth();
-  const { getUserRegistrations, cancelRegistration, branches, beltRanks, ktaConfig } = useData();
+  const {
+    getUserRegistrations,
+    cancelRegistration,
+    branches,
+    beltRanks,
+    ktaConfig,
+    config,
+    registrations,
+    schedules,
+    users,
+    studentEvaluations,
+    saveStudentEvaluation,
+    deleteStudentEvaluation,
+    updateRegistrationStatus
+  } = useData();
 
-  const [activeTab, setActiveTab] = useState<'kta' | 'registrations' | 'edit_profile' | 'security'>('kta');
+  const [activeTab, setActiveTab] = useState<'kta' | 'registrations' | 'attendance_stats' | 'edit_profile' | 'security'>('kta');
   const [selectedTicket, setSelectedTicket] = useState<TrainingRegistration | null>(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState<boolean>(false);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState<boolean>(false);
@@ -143,6 +159,16 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   }
 
   const userRegistrations = getUserRegistrations(currentUser.id);
+
+  // Role gate: hanya Admin & Pelatih yang dapat melihat Statistik Kehadiran Latihan
+  const normalizedUserName = (currentUser.name || '').toLowerCase().trim();
+  const isAdminOrCoach =
+    currentUser.role === 'admin' ||
+    currentUser.role === 'pelatih' ||
+    (normalizedUserName.length >= 3 &&
+      (branches.some((b) => (b.headCoach || '').toLowerCase().includes(normalizedUserName)) ||
+        schedules.some((s) => (s.coach || '').toLowerCase().includes(normalizedUserName))));
+
   const currentBeltInfo = beltRanks.find(b => b.level === currentUser.beltRank) || beltRanks[0] || {
     id: 'belt_dasar',
     order: 1,
@@ -341,7 +367,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
 
             {/* Role Badge */}
             <span className="absolute -top-2 -left-2 px-2.5 py-0.5 rounded-md text-[9px] font-bold bg-slate-900 text-white shadow-xs uppercase tracking-wider">
-              {currentUser.role === 'admin' ? 'ADMIN' : 'ANGGOTA'}
+              {currentUser.role === 'admin' ? 'ADMIN' : currentUser.role === 'pelatih' ? 'PELATIH' : 'ANGGOTA'}
             </span>
           </div>
 
@@ -454,6 +480,19 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           >
             <Calendar className="w-4 h-4" />
             <span>Riwayat & Tiket Latihan ({userRegistrations.length})</span>
+          </button>
+
+          <button
+            id="profile-tab-attendance-stats"
+            onClick={() => { setActiveTab('attendance_stats'); setMessage(null); }}
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 whitespace-nowrap transition-colors ${
+              activeTab === 'attendance_stats'
+                ? 'bg-red-700 text-white shadow-xs'
+                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4" />
+            <span>Kehadiran &amp; Kemajuan</span>
           </button>
 
           <button
@@ -743,6 +782,24 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
             </div>
           )}
         </div>
+      )}
+
+      {/* Tab 2B: Attendance & Student Progress Charts (Viewable by All; Write/Evaluate Only by Admin & Pelatih) */}
+      {activeTab === 'attendance_stats' && (
+        <AttendanceStatsChart
+          currentUser={currentUser}
+          isAdminOrCoach={isAdminOrCoach}
+          users={users}
+          registrations={registrations}
+          schedules={schedules}
+          branches={branches}
+          studentEvaluations={studentEvaluations}
+          appConfig={config}
+          onSaveEvaluation={saveStudentEvaluation}
+          onDeleteEvaluation={deleteStudentEvaluation}
+          onUpdateRegistrationStatus={updateRegistrationStatus}
+          onNavigateToSchedules={navigateToSchedules}
+        />
       )}
 
       {/* Tab 3: Edit Profile */}

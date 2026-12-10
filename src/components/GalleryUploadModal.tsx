@@ -38,31 +38,31 @@ const CATEGORIES: GalleryPhotoCategory[] = [
 const PRESET_SAMPLE_URLS = [
   {
     label: 'Ujian Kenaikan Tingkat (UKT)',
-    url: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=1200&auto=format&fit=crop&q=80',
+    url: '/images/pamur-ukt.jpg',
     title: 'Evaluasi Jurus Baku UKT Massal',
     location: 'Padepokan PAMUR Gresik',
     category: 'Ujian Kenaikan Tingkat (UKT)' as GalleryPhotoCategory
   },
   {
     label: 'Kejuaraan & Medali',
-    url: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=1200&auto=format&fit=crop&q=80',
+    url: '/images/pamur-tanding.jpg',
     title: 'Podium Juara Atlet Tanding PAMUR',
     location: 'GOR Wahana Ekspresi Poesponegoro (WEP) Gresik',
     category: 'Kejuaraan & Prestasi' as GalleryPhotoCategory
   },
   {
     label: 'Latihan Fisik & Kuda-Kuda',
-    url: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=1200&auto=format&fit=crop&q=80',
+    url: '/images/pamur-showcase.jpg',
     title: 'Pemantapan Kuda-Kuda & Kelenturan',
     location: 'Halaman Gedung Ranting Manyar',
     category: 'Kegiatan & Latihan' as GalleryPhotoCategory
   },
   {
-    label: 'Latihan Bersama Antar Ranting',
-    url: 'https://images.unsplash.com/photo-1599058945522-28d584b6f0ff?w=1200&auto=format&fit=crop&q=80',
-    title: 'Latihan Gabungan Teknik Kuncian & Bantingan',
-    location: 'Dojo Ranting Driyorejo',
-    category: 'Latihan Gabungan' as GalleryPhotoCategory
+    label: 'Lambang Resmi PAMUR',
+    url: '/images/pamur-logo.jpg',
+    title: 'Identitas Resmi Perguruan Silat PAMUR',
+    location: 'Padepokan PAMUR Gresik',
+    category: 'Tradisi & Seremonial' as GalleryPhotoCategory
   }
 ];
 
@@ -562,7 +562,7 @@ export const GalleryUploadModal: React.FC<GalleryUploadModalProps> = ({
                   type="url"
                   value={imageUrl}
                   onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="https://images.unsplash.com/... atau https://..."
+                  placeholder="https://domain.com/foto-kegiatan.jpg"
                   className="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-red-700 focus:ring-1 focus:ring-red-700 font-mono"
                 />
                 <LinkIcon className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -596,7 +596,7 @@ export const GalleryUploadModal: React.FC<GalleryUploadModalProps> = ({
                     alt="Preview External" 
                     className="w-full h-full object-cover"
                     onError={(e) => {
-                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=600&auto=format&fit=crop&q=80';
+                      (e.target as HTMLImageElement).src = '/images/pamur-showcase.jpg';
                     }}
                   />
                   <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/60 text-white text-[10px] backdrop-blur-xs font-mono">

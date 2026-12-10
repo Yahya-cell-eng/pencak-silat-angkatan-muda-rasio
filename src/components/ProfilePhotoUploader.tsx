@@ -26,22 +26,27 @@ interface ProfilePhotoUploaderProps {
   size?: 'sm' | 'md' | 'lg';
 }
 
+const createSvgAvatarDataUri = (bg1: string, bg2: string, label: string, accent: string) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs><rect width="240" height="240" rx="120" fill="url(#g)"/><circle cx="120" cy="88" r="36" fill="${accent}" opacity="0.92"/><path d="M56 196c8-36 32-54 64-54s56 18 64 54" fill="${accent}" opacity="0.92"/><text x="120" y="220" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#ffffff">${label}</text></svg>`
+  )}`;
+
 const PRESET_AVATARS = [
   {
-    name: 'Pesilat Pria 1',
-    url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80'
+    name: 'Lambang PAMUR',
+    url: '/images/pamur-logo.jpg'
   },
   {
-    name: 'Pesilat Wanita 1',
-    url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=300&auto=format&fit=crop&q=80'
+    name: 'Pesilat Merah',
+    url: createSvgAvatarDataUri('#991b1b', '#450a0a', 'PAMUR', '#fbbf24')
   },
   {
-    name: 'Pesilat Pria 2',
-    url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80'
+    name: 'Pelatih Hitam',
+    url: createSvgAvatarDataUri('#0f172a', '#334155', 'PELATIH', '#f59e0b')
   },
   {
-    name: 'Pesilat Wanita 2',
-    url: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=300&auto=format&fit=crop&q=80'
+    name: 'Atlet Muda',
+    url: '/images/pamur-tanding.jpg'
   }
 ];
 

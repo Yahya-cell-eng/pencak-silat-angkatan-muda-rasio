@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'anggota';
+export type UserRole = 'admin' | 'pelatih' | 'anggota';
 
 export type BeltRankLevel = string;
 
@@ -355,3 +355,28 @@ export interface PasswordResetRequest {
   otpVerified?: boolean;
   method?: 'otp' | 'admin_manual';
 }
+
+export type AttendanceRecordStatus = 'Hadir' | 'Izin' | 'Alpha';
+
+export interface StudentEvaluation {
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentMemberId: string;
+  branch: string;
+  beltRank: string;
+  evaluatorId: string;
+  evaluatorName: string;
+  evaluatorRole: 'admin' | 'pelatih';
+  date: string; // YYYY-MM-DD
+  sessionTitle: string;
+  attendanceStatus: AttendanceRecordStatus;
+  teknikScore: number; // 0-100
+  fisikScore: number; // 0-100
+  disiplinScore: number; // 0-100
+  tandingScore: number; // 0-100
+  averageScore: number; // 0-100
+  notes?: string;
+  createdAtTimestamp: number;
+}
+

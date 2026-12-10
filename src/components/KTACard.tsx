@@ -233,7 +233,7 @@ export const KTACard: React.FC<KTACardProps> = ({
         <div className="flex items-center justify-between w-full max-w-[540px] mb-2 px-1 print:hidden">
           <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-red-600" />
-            <span>Format e-KTP: <strong className="text-slate-800 dark:text-slate-200">{showFront ? 'Sisi Depan (Identitas)' : 'Sisi Belakang (Ketentuan & MRZ)'}</strong></span>
+            <span>Format e-KTP: <strong className="text-slate-800 dark:text-slate-200">{showFront ? 'Sisi Depan (Identitas)' : 'Sisi Belakang (Ketentuan & Tata Tertib)'}</strong></span>
           </span>
           <button
             type="button"
@@ -566,7 +566,7 @@ export const KTACard: React.FC<KTACardProps> = ({
           </div>
         ) : (
           /* ============================================================ */
-          /* BACK SIDE - KETENTUAN, JANJI PESILAT & MRZ MACHINE CODE     */
+          /* BACK SIDE - KETENTUAN, JANJI PESILAT & TATA TERTIB          */
           /* ============================================================ */
           <div
             className={`kta-card-root relative rounded-2xl p-4 sm:p-5 border transition-all ${getThemeBackground()} aspect-[1.586/1] print:aspect-auto print:overflow-hidden print:h-full print:w-full print:p-[1.0mm] print:rounded-[3mm] print:border-[0.5pt] flex flex-col justify-between overflow-hidden`}
@@ -635,21 +635,6 @@ export const KTACard: React.FC<KTACardProps> = ({
                 </div>
               )}
             </div>
-
-            {/* ================= MACHINE READABLE ZONE (MRZ) - Like Real Passport & e-KTP ================= */}
-            {(config.showMrzZone ?? true) && (
-              <div className="relative z-10 pt-1 print:pt-[0.3mm] mt-1 print:mt-[0.3mm] border-t print:border-t-[0.5pt] border-slate-300/40 font-mono text-[7px] sm:text-[8px] print:text-[2.9pt] leading-tight print:leading-[1.05] tracking-widest text-slate-600 dark:text-slate-300 bg-black/5 dark:bg-white/5 p-1 print:p-0.5 rounded">
-                <div className="truncate print:truncate-none">
-                  {`IDIDN${(user.nik || '3525010000000000').padEnd(20, '<').slice(0, 24)}<<<<<`}
-                </div>
-                <div className="truncate print:truncate-none">
-                  {`PMR<<<<${user.name.toUpperCase().replace(/[^A-Z]/g, '<').padEnd(20, '<').slice(0, 24)}<<<<<`}
-                </div>
-                <div className="truncate print:truncate-none">
-                  {`${(user.memberId || 'PMR20260001').replace(/[^A-Z0-9]/gi, '').padEnd(12, '<')}<0IDN<<<<<<<<<<<<<4`}
-                </div>
-              </div>
-            )}
 
             {/* Footer Back Note */}
             <div className={`relative z-10 pt-0.5 print:pt-[0.2mm] flex items-center justify-between text-[6.5px] sm:text-[7px] print:text-[3.0pt] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>

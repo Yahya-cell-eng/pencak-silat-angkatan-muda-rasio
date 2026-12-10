@@ -640,19 +640,6 @@ export const KTACustomizer: React.FC = () => {
               <div className="space-y-3">
                 <label className="flex items-center justify-between p-3 rounded-lg border border-slate-100 hover:bg-slate-50 cursor-pointer">
                   <div>
-                    <span className="text-xs font-bold text-slate-800">Tampilkan Baris Kode MRZ (Sisi Belakang)</span>
-                    <p className="text-[11px] text-slate-500">Machine Readable Zone standar internasional di bagian bawah belakang kartu.</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={formData.showMrzZone ?? true}
-                    onChange={(e) => setFormData({ ...formData, showMrzZone: e.target.checked })}
-                    className="w-4 h-4 text-red-600 rounded focus:ring-red-500"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between p-3 rounded-lg border border-slate-100 hover:bg-slate-50 cursor-pointer">
-                  <div>
                     <span className="text-xs font-bold text-slate-800">Tampilkan Garis Warna Sabuk Aktif</span>
                     <p className="text-[11px] text-slate-500">Bilah warna sabuk sesuai tingkatan sabuk masing-masing pesilat.</p>
                   </div>

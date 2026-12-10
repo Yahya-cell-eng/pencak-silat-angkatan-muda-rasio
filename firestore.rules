@@ -7,18 +7,29 @@ service cloud.firestore {
       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isValidScore(val) {
+      return val is number && val >= 0 && val <= 100;
+    }
+
     // Default deny
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Users Collection (Allow read and write for PAMUR members and management)
+    // Users Collection (Accounts for Admin, Pelatih, and Anggota)
     match /users/{userId} {
       allow read: if true;
-      allow write: if isValidId(userId);
+      allow create, update: if isValidId(userId)
+        && isNonEmptyString(request.resource.data.name, 150)
+        && request.resource.data.role in ['admin', 'pelatih', 'anggota'];
+      allow delete: if isValidId(userId);
     }
 
-    // App Settings & Logo Configuration
+    // App Settings, Registration Config, and KTA Configuration
     match /settings/{settingId} {
       allow read: if true;
       allow write: if isValidId(settingId);
@@ -27,49 +38,88 @@ service cloud.firestore {
     // Articles Collection
     match /articles/{articleId} {
       allow read: if true;
-      allow write: if isValidId(articleId);
+      allow create, update: if isValidId(articleId)
+        && isNonEmptyString(request.resource.data.title, 300);
+      allow delete: if isValidId(articleId);
     }
 
     // Training Schedules Collection
     match /training_schedules/{scheduleId} {
       allow read: if true;
-      allow write: if isValidId(scheduleId);
+      allow create, update: if isValidId(scheduleId)
+        && isNonEmptyString(request.resource.data.title, 300)
+        && request.resource.data.status in ['buka', 'tutup', 'dibatalkan'];
+      allow delete: if isValidId(scheduleId);
     }
 
     // Training Registrations Collection
     match /training_registrations/{registrationId} {
       allow read: if true;
-      allow write: if isValidId(registrationId);
+      allow create, update: if isValidId(registrationId)
+        && isNonEmptyString(request.resource.data.userName, 150)
+        && request.resource.data.status in ['Terkonfirmasi', 'Hadir', 'Dibatalkan'];
+      allow delete: if isValidId(registrationId);
     }
 
     // Branches / Ranting Collection
     match /branches/{branchId} {
       allow read: if true;
-      allow write: if isValidId(branchId);
+      allow create, update: if isValidId(branchId)
+        && isNonEmptyString(request.resource.data.name, 150);
+      allow delete: if isValidId(branchId);
     }
 
     // Belt Ranks Collection
     match /belt_ranks/{beltId} {
       allow read: if true;
-      allow write: if isValidId(beltId);
+      allow create, update: if isValidId(beltId)
+        && isNonEmptyString(request.resource.data.level, 100);
+      allow delete: if isValidId(beltId);
     }
 
     // Article Comments Collection
     match /article_comments/{commentId} {
       allow read: if true;
-      allow write: if isValidId(commentId);
+      allow create, update: if isValidId(commentId)
+        && isNonEmptyString(request.resource.data.content, 3000)
+        && isNonEmptyString(request.resource.data.userName, 150);
+      allow delete: if isValidId(commentId);
     }
 
-    // Password Reset Requests Collection (For Admin Verification Flow)
+    // Password Reset Requests Collection (Admin Verification & OTP Flow)
     match /password_reset_requests/{requestId} {
       allow read: if true;
-      allow write: if isValidId(requestId);
+      allow create, update: if isValidId(requestId)
+        && request.resource.data.status in ['pending', 'approved', 'rejected'];
+      allow delete: if isValidId(requestId);
     }
 
     // Gallery Photos Collection (Activities Documentation)
     match /gallery_photos/{photoId} {
       allow read: if true;
-      allow write: if isValidId(photoId);
+      allow create, update: if isValidId(photoId)
+        && isNonEmptyString(request.resource.data.title, 250);
+      allow delete: if isValidId(photoId);
+    }
+
+    // Student Evaluations & Attendance Collection (Evaluated by Coach / Admin)
+    match /student_evaluations/{evaluationId} {
+      allow read: if true;
+      allow create, update: if isValidId(evaluationId)
+        && request.resource.data.keys().hasAll([
+          'id', 'studentId', 'studentName', 'evaluatorId', 'evaluatorName',
+          'evaluatorRole', 'date', 'sessionTitle', 'attendanceStatus',
+          'teknikScore', 'fisikScore', 'disiplinScore', 'tandingScore', 'averageScore'
+        ])
+        && request.resource.data.evaluatorRole in ['admin', 'pelatih']
+        && request.resource.data.attendanceStatus in ['Hadir', 'Izin', 'Alpha']
+        && isValidScore(request.resource.data.teknikScore)
+        && isValidScore(request.resource.data.fisikScore)
+        && isValidScore(request.resource.data.disiplinScore)
+        && isValidScore(request.resource.data.tandingScore)
+        && isNonEmptyString(request.resource.data.studentName, 150)
+        && isNonEmptyString(request.resource.data.sessionTitle, 200);
+      allow delete: if isValidId(evaluationId);
     }
   }
 }

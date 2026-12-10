@@ -186,7 +186,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab, onOpe
                       {currentUser.name}
                     </p>
                     <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">
-                      {currentUser.role === 'admin' ? 'Dewan Guru' : `Sabuk ${currentUser.beltRank}`}
+                      {currentUser.role === 'admin' ? 'Dewan Guru' : currentUser.role === 'pelatih' ? 'Pelatih' : `Sabuk ${currentUser.beltRank}`}
                     </p>
                   </div>
                   <img

@@ -9,6 +9,8 @@ interface AuthContextType {
   currentUser: User | null;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  isCoach: boolean;
+  isAdminOrCoach: boolean;
   login: (identifier: string, password: string) => { success: boolean; message: string };
   register: (data: RegisterFormData) => Promise<{ success: boolean; message: string; user?: User }>;
   logout: () => void;
@@ -379,6 +381,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         currentUser,
         isAuthenticated: !!currentUser,
         isAdmin: currentUser?.role === 'admin',
+        isCoach: currentUser?.role === 'pelatih',
+        isAdminOrCoach: currentUser?.role === 'admin' || currentUser?.role === 'pelatih',
         login,
         register,
         logout,

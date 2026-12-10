@@ -15,11 +15,11 @@ import {
 
 export const DEFAULT_KTA_CONFIG: KTACardConfig = {
   cardStyle: 'ktp',
-  showMrzZone: true,
+  showMrzZone: false,
   ktpIssueCity: 'GRESIK',
   ktpIssueDate: '',
   themePreset: 'ktp_official',
-  logoUrl: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=300&auto=format&fit=crop&q=80',
+  logoUrl: '/images/pamur-logo.jpg',
   primaryColor: '#991b1b', // Red-800 PAMUR
   secondaryColor: '#0f172a', // Slate-900 Luxury
   accentColor: '#f59e0b', // Amber Gold
@@ -125,7 +125,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   appName: 'PAMUR Pengcab Gresik',
   shortName: 'PAMUR Gresik',
   orgSubtitle: 'Perguruan Pencak Silat Angkatan Muda Rasio • Cabang Kabupaten Gresik',
-  logoUrl: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=300&auto=format&fit=crop&q=80',
+  logoUrl: '/images/pamur-logo.jpg',
   slogan: 'Kekuatan Fisik, Ketajaman Rasio & Budi Pekerti Luhur',
   description: 'Perguruan Pencak Silat Angkatan Muda Rasio (PAMUR) Cabang Gresik membina generasi muda pesilat yang tangguh, berakhlak mulia, berprestasi dalam kejuaraan, dan berfikir rasional ilmiah.',
   secretariatAddress: 'Padepokan PAMUR Cabang Gresik, Jl. Dr. Wahidin Sudirohusodo No. 112, Kebomas, Kab. Gresik, Jawa Timur 61124',
@@ -180,7 +180,7 @@ export const INITIAL_USERS: User[] = [
     beltRank: 'Hitam',
     joinDate: '2026-01-01',
     joinYear: '2015',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
+    avatar: '',
     status: 'active',
     emergencyContact: '0811-2233-4455 (Ibu Ratna)',
     bio: 'Ketua Dewan Pelatih Perguruan Pencak Silat PAMUR Cabang Gresik. Pelatih Nasional Tingkat Utama.'
@@ -200,7 +200,7 @@ export const INITIAL_USERS: User[] = [
     beltRank: 'Hitam',
     joinDate: '2026-01-01',
     joinYear: '2020',
-    avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=300&auto=format&fit=crop&q=80',
+    avatar: '',
     status: 'active',
     emergencyContact: '0812-3456-7890',
     bio: 'Administrator Utama Portal PAMUR Pengcab Gresik.'
@@ -223,7 +223,7 @@ Nama "Rasio" merefleksikan prinsip bahwa setiap gerak langkah, tangkisan, elakan
 1. **Keimanan & Ketakwaan**: Menjadikan nilai spiritual sebagai kompas moral dalam menggunakan ilmu beladiri.
 2. **Kecerdasan Rasio**: Mampu membaca situasi, mengendalikan emosi, dan mengambil keputusan cepat saat terancam.
 3. **Jiwa Kesatria**: Pantang menyerah, membela yang lemah, dan senantiasa menjunjung tinggi persaudaraan sesama anggota.`,
-    imageUrl: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=800&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-showcase.jpg',
     category: 'Filosofi & Sejarah',
     author: 'Dewan Guru Bambang Sutrisno',
     createdAt: '2026-08-10',
@@ -245,7 +245,7 @@ Peserta UKT akan diuji dengan lari ketahanan, variasi push-up silat, sit-up, ser
 
 ### 3. Pemahaman Makna Warna Sabuk
 Penguji tidak hanya menilai fisik, tetapi juga wawancara mengenai kode etik dan filosofi tingkatan sabuk yang akan disandang.`,
-    imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=800&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-ukt.jpg',
     category: 'Jurus & Teknik',
     author: 'Pelatih Ridwan Hakim',
     createdAt: '2026-08-14',
@@ -264,7 +264,7 @@ Pesilat-pesilat muda PAMUR berhasil mendominasi di nomor Tanding Putra Kelas C D
 "Ini adalah bukti nyata kerja keras para atlet dan pelatih ranting yang terus berlatih disiplin sesuai program rasio intensif," tutur Ketua Kontingen.
 
 Perguruan memberikan apresiasi beasiswa pembinaan bagi para peraih medali untuk terus berlatih menuju jenjang Pekan Olahraga Nasional.`,
-    imageUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=800&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-tanding.jpg',
     category: 'Prestasi & Kejuaraan',
     author: 'Humas PAMUR Pusat',
     createdAt: '2026-08-16',
@@ -285,7 +285,7 @@ Perguruan memberikan apresiasi beasiswa pembinaan bagi para peraih medali untuk 
 - Sehat jasmani dan rohani
 
 Pendaftaran dapat dilakukan langsung melalui portal resmi PAMUR dengan memilih jadwal khusus "Pemusatan Latihan Atlet".`,
-    imageUrl: 'https://images.unsplash.com/photo-1517438322307-e67111335449?w=800&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-showcase.jpg',
     category: 'Pengumuman Resmi',
     author: 'Sekretariat PAMUR',
     createdAt: '2026-08-17',
@@ -544,7 +544,7 @@ export const INITIAL_ARTICLE_COMMENTS: ArticleComment[] = [
     userName: 'Dewan Guru Bambang Sutrisno',
     userRole: 'admin',
     userBelt: 'Hitam',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
+    avatar: '',
     content: 'Prinsip rasio adalah ruh dari seluruh jurus PAMUR. Pesilat yang memahami mekanika gerak akan mampu melumpuhkan lawan tanpa perlu mengandalkan tenaga berlebih.',
     createdAt: '12 Agu 2026, 14:20',
     createdAtTimestamp: 1786522800000
@@ -588,7 +588,7 @@ export const INITIAL_GALLERY_PHOTOS: GalleryPhoto[] = [
     id: 'gal_01',
     title: 'Ujian Kenaikan Tingkat (UKT) Gabungan Sabuk Putih & Hijau',
     category: 'Ujian Kenaikan Tingkat (UKT)',
-    imageUrl: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=1200&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-ukt.jpg',
     description: 'Pelaksanaan evaluasi jurus baku rasio dan ketahanan fisik 120 pesilat dari berbagai ranting di Padepokan PAMUR Gresik.',
     date: '20 Agustus 2026',
     location: 'Padepokan PAMUR Gresik',
@@ -602,7 +602,7 @@ export const INITIAL_GALLERY_PHOTOS: GalleryPhoto[] = [
     id: 'gal_02',
     title: 'Kontingen PAMUR Gresik Raih Juara Umum Kejurcab IPSI',
     category: 'Kejuaraan & Prestasi',
-    imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=1200&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-tanding.jpg',
     description: 'Penyerahan piala bergilir Kejurcab IPSI Kabupaten Gresik oleh Ketua Umum KONI kepada para atlet tanding PAMUR.',
     date: '15 Agustus 2026',
     location: 'GOR Wahana Ekspresi Poesponegoro (WEP) Gresik',
@@ -616,7 +616,7 @@ export const INITIAL_GALLERY_PHOTOS: GalleryPhoto[] = [
     id: 'gal_03',
     title: 'Latihan Bersama & Pemantapan Kuda-Kuda Pesilat Ranting Manyar',
     category: 'Kegiatan & Latihan',
-    imageUrl: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=1200&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-showcase.jpg',
     description: 'Sesi latihan fisik sore hari memperkuat kuda-kuda dasar, kelenturan sendi, dan kecepatan refleks tangkisan.',
     date: '10 Agustus 2026',
     location: 'Halaman Gedung Serbaguna Manyar',
@@ -630,7 +630,7 @@ export const INITIAL_GALLERY_PHOTOS: GalleryPhoto[] = [
     id: 'gal_04',
     title: 'Tradisi Sumpah Pesilat & Penerimaan Anggota Baru PAMUR',
     category: 'Tradisi & Seremonial',
-    imageUrl: 'https://images.unsplash.com/photo-1517438322307-e67111335449?w=1200&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-ukt.jpg',
     description: 'Prosesi pembacaan Panca Prasetya Pesilat PAMUR dan penyematan lambang perguruan bagi calon anggota angkatan 2026.',
     date: '02 Agustus 2026',
     location: 'Padepokan PAMUR Gresik',
@@ -644,7 +644,7 @@ export const INITIAL_GALLERY_PHOTOS: GalleryPhoto[] = [
     id: 'gal_05',
     title: 'Latihan Gabungan Teknik Kuncian & Bantingan Rasio',
     category: 'Latihan Gabungan',
-    imageUrl: 'https://images.unsplash.com/photo-1599058945522-28d584b6f0ff?w=1200&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-tanding.jpg',
     description: 'Bedah teknik bantingan silat modern yang efisien memanfaatkan momentum gerak lawan tanpa menguras tenaga fisik.',
     date: '28 Juli 2026',
     location: 'Dojo Ranting Driyorejo',
@@ -658,7 +658,7 @@ export const INITIAL_GALLERY_PHOTOS: GalleryPhoto[] = [
     id: 'gal_06',
     title: 'Pemberian Piagam & Sabuk Hitam Kehormatan Dewan Guru',
     category: 'Tradisi & Seremonial',
-    imageUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=1200&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-logo.jpg',
     description: 'Serah terima sabuk hitam kehormatan atas dedikasi 25 tahun membina generasi muda silat PAMUR di Jawa Timur.',
     date: '18 Juli 2026',
     location: 'Aula Graha Sarana Gresik',

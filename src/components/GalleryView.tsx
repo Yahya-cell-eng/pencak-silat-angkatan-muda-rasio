@@ -325,7 +325,7 @@ export const GalleryView: React.FC = () => {
                   loading="lazy"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   onError={(e) => {
-                    (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=600&auto=format&fit=crop&q=80';
+                    (e.target as HTMLImageElement).src = '/images/pamur-showcase.jpg';
                   }}
                 />
 

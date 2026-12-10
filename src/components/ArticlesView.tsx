@@ -66,11 +66,11 @@ export const ArticlesView: React.FC = () => {
   const [articleToast, setArticleToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const presetPhotos = [
-    { label: 'Jurus & Latihan', url: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=800&auto=format&fit=crop&q=80' },
-    { label: 'Fisik & UKT', url: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=800&auto=format&fit=crop&q=80' },
-    { label: 'Kejuaraan & Tanding', url: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=800&auto=format&fit=crop&q=80' },
-    { label: 'Padepokan & Dojo', url: 'https://images.unsplash.com/photo-1517438322307-e67111335449?w=800&auto=format&fit=crop&q=80' },
-    { label: 'Seni Silat Nusantara', url: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=800&auto=format&fit=crop&q=80' }
+    { label: 'Jurus & Latihan', url: '/images/pamur-showcase.jpg' },
+    { label: 'Fisik & UKT', url: '/images/pamur-ukt.jpg' },
+    { label: 'Kejuaraan & Tanding', url: '/images/pamur-tanding.jpg' },
+    { label: 'Padepokan & Dojo', url: '/images/pamur-showcase.jpg' },
+    { label: 'Lambang Resmi PAMUR', url: '/images/pamur-logo.jpg' }
   ];
 
   // Comment input form state
@@ -168,7 +168,7 @@ export const ArticlesView: React.FC = () => {
 
     const safeShareImage = activeArticle.imageUrl && !activeArticle.imageUrl.startsWith('data:') 
       ? activeArticle.imageUrl 
-      : 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=1200&auto=format&fit=crop&q=80';
+      : '/images/pamur-showcase.jpg';
 
     setMetaTag('property', 'og:title', activeArticle.title);
     setMetaTag('property', 'og:description', activeArticle.excerpt);
@@ -902,7 +902,7 @@ export const ArticlesView: React.FC = () => {
                         setArtImageUrl(e.target.value);
                         setArticleImageSizeKb(null);
                       }}
-                      placeholder="https://images.unsplash.com/..."
+                      placeholder="https://domain.com/gambar-artikel.jpg"
                       className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-red-700"
                     />
                     <div className="flex flex-wrap items-center gap-2">

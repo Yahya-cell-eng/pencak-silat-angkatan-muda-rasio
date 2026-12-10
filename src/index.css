@@ -11,6 +11,10 @@
     font-family: 'Cinzel', Georgia, serif;
     letter-spacing: -0.015em;
   }
+
+  .font-display {
+    font-family: 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif;
+  }
 }
 
 /* Modern Card Hover Effects & Polish */
@@ -234,5 +238,35 @@
     width: 6.5mm !important;
     height: 6.5mm !important;
   }
+
+  /* Strict Isolation for Student Progress Report (Rapor Penilaian) Printing */
+  body.printing-rapor #root {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body.printing-rapor #rapor-print-portal {
+    display: block !important;
+    visibility: visible !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 210mm !important;
+    margin: 0 auto !important;
+    padding: 4mm 6mm !important;
+    background: #ffffff !important;
+  }
+
+  body:not(.printing-rapor) #rapor-print-portal {
+    display: none !important;
+  }
 }
+
+/* Dedicated Rapor Print Portal hidden on screen */
+#rapor-print-portal {
+  display: none;
+}
+
 

@@ -13,7 +13,8 @@ import {
   KTACardConfig,
   ArticleComment,
   PasswordResetRequest,
-  GalleryPhoto
+  GalleryPhoto,
+  StudentEvaluation
 } from '../types';
 import { 
   INITIAL_ARTICLES, 
@@ -55,6 +56,7 @@ interface DataContextType {
   beltRanks: BeltInfo[];
   passwordResetRequests: PasswordResetRequest[];
   galleryPhotos: GalleryPhoto[];
+  studentEvaluations: StudentEvaluation[];
   config: AppConfig;
   registrationConfig: RegistrationFormConfig;
   ktaConfig: KTACardConfig;
@@ -115,6 +117,11 @@ interface DataContextType {
   updateRegistrationStatus: (registrationId: string, status: RegistrationStatus) => Promise<{ success: boolean; message: string }>;
   getUserRegistrations: (userId: string) => TrainingRegistration[];
 
+  // Student Attendance & Progress Evaluations (Evaluated by Admin / Pelatih)
+  saveStudentEvaluation: (data: Omit<StudentEvaluation, 'id' | 'averageScore' | 'createdAtTimestamp'> & { id?: string }) => Promise<{ success: boolean; message: string; evaluation?: StudentEvaluation }>;
+  deleteStudentEvaluation: (id: string) => Promise<{ success: boolean; message: string }>;
+  getStudentEvaluations: (studentId: string) => StudentEvaluation[];
+
   // Password Reset Admin Verification & OTP Flow
   requestPasswordReset: (identifier: string, proposedPassword: string, reason?: string, contactPhone?: string) => Promise<{ success: boolean; message: string; request?: PasswordResetRequest }>;
   requestPasswordResetOTP: (identifier: string) => Promise<{ 
@@ -153,6 +160,7 @@ const BRANCHES_COLLECTION = 'branches';
 const BELT_RANKS_COLLECTION = 'belt_ranks';
 const PASSWORD_RESETS_COLLECTION = 'password_reset_requests';
 const GALLERY_COLLECTION = 'gallery_photos';
+const STUDENT_EVALUATIONS_COLLECTION = 'student_evaluations';
 const SETTINGS_COLLECTION = 'settings';
 const CONFIG_DOC_ID = 'app_config';
 const REGISTRATION_CONFIG_DOC_ID = 'registration_config';
@@ -169,6 +177,7 @@ const LOCAL_BRANCHES_KEY = 'pamur_cached_branches_v2';
 const LOCAL_BELT_RANKS_KEY = 'pamur_cached_belt_ranks_v2';
 const LOCAL_PASSWORD_RESETS_KEY = 'pamur_cached_password_resets_v2';
 const LOCAL_GALLERY_KEY = 'pamur_cached_gallery_photos_v1';
+const LOCAL_STUDENT_EVALUATIONS_KEY = 'pamur_cached_student_evaluations_v1';
 
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [articles, setArticles] = useState<Article[]>(() => {
@@ -246,10 +255,21 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return BELT_RANKS;
   });
 
+  const normalizeLegacyLogoUrl = (url?: string) => {
+    if (!url || url.includes('photo-1555597673-b21d5c935865')) {
+      return '/images/pamur-logo.jpg';
+    }
+    return url;
+  };
+
   const [config, setConfig] = useState<AppConfig>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_CONFIG_KEY);
-      if (saved) return { ...DEFAULT_APP_CONFIG, ...JSON.parse(saved) };
+      if (saved) {
+        const parsed = { ...DEFAULT_APP_CONFIG, ...JSON.parse(saved) };
+        parsed.logoUrl = normalizeLegacyLogoUrl(parsed.logoUrl);
+        return parsed;
+      }
     } catch {
       // ignore
     }
@@ -269,7 +289,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [ktaConfig, setKTAConfig] = useState<KTACardConfig>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_KTA_CONFIG_KEY);
-      if (saved) return { ...DEFAULT_KTA_CONFIG, ...JSON.parse(saved) };
+      if (saved) {
+        const parsed = { ...DEFAULT_KTA_CONFIG, ...JSON.parse(saved), showMrzZone: false };
+        parsed.logoUrl = normalizeLegacyLogoUrl(parsed.logoUrl);
+        return parsed;
+      }
     } catch {
       // ignore
     }
@@ -304,6 +328,16 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // ignore
     }
     return INITIAL_GALLERY_PHOTOS;
+  });
+
+  const [studentEvaluations, setStudentEvaluations] = useState<StudentEvaluation[]>(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STUDENT_EVALUATIONS_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore
+    }
+    return [];
   });
 
   const [isCloudSynced, setIsCloudSynced] = useState<boolean>(false);
@@ -348,6 +382,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem(LOCAL_GALLERY_KEY, JSON.stringify(galleryPhotos));
     } catch { /* ignore */ }
   }, [galleryPhotos]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_STUDENT_EVALUATIONS_KEY, JSON.stringify(studentEvaluations));
+    } catch { /* ignore */ }
+  }, [studentEvaluations]);
 
   // Sync to local storage
   useEffect(() => {
@@ -443,6 +483,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch {
           // ignore
         }
+
+        // Ensure showMrzZone is disabled in Firestore KTA config
+        try {
+          const ktaDocRef = doc(db, SETTINGS_COLLECTION, KTA_CONFIG_DOC_ID);
+          await setDoc(ktaDocRef, { showMrzZone: false }, { merge: true });
+        } catch {
+          // ignore
+        }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         if (
@@ -467,7 +515,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       (docSnap) => {
         if (docSnap.exists()) {
           const cloudConfig = docSnap.data() as AppConfig;
-          const merged = { ...DEFAULT_APP_CONFIG, ...cloudConfig };
+          const merged = {
+            ...DEFAULT_APP_CONFIG,
+            ...cloudConfig,
+            logoUrl: normalizeLegacyLogoUrl(cloudConfig.logoUrl),
+          };
           setConfig(merged);
           try {
             localStorage.setItem(LOCAL_CONFIG_KEY, JSON.stringify(merged));
@@ -523,7 +575,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       (docSnap) => {
         if (docSnap.exists()) {
           const cloudKTAConfig = docSnap.data() as KTACardConfig;
-          const merged = { ...DEFAULT_KTA_CONFIG, ...cloudKTAConfig };
+          const merged = {
+            ...DEFAULT_KTA_CONFIG,
+            ...cloudKTAConfig,
+            logoUrl: normalizeLegacyLogoUrl(cloudKTAConfig.logoUrl),
+            showMrzZone: false,
+          };
           setKTAConfig(merged);
           try {
             localStorage.setItem(LOCAL_KTA_CONFIG_KEY, JSON.stringify(merged));
@@ -734,6 +791,25 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       },
       (error) => {
         handleListenerError(error, GALLERY_COLLECTION);
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  // 11. Listen to Student Evaluations & Attendance Collection
+  useEffect(() => {
+    const unsub = onSnapshot(
+      collection(db, STUDENT_EVALUATIONS_COLLECTION),
+      (snapshot) => {
+        const list: StudentEvaluation[] = [];
+        snapshot.forEach((docSnap) => {
+          list.push(docSnap.data() as StudentEvaluation);
+        });
+        list.sort((a, b) => (b.createdAtTimestamp || 0) - (a.createdAtTimestamp || 0));
+        setStudentEvaluations(list);
+      },
+      (error) => {
+        handleListenerError(error, STUDENT_EVALUATIONS_COLLECTION);
       }
     );
     return () => unsub();
@@ -1387,6 +1463,70 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return registrations.filter(r => r.userId === userId);
   };
 
+  // Student Attendance & Progress Evaluations (Admin / Pelatih)
+  const saveStudentEvaluation = async (
+    data: Omit<StudentEvaluation, 'id' | 'averageScore' | 'createdAtTimestamp'> & { id?: string }
+  ) => {
+    const id = data.id || `eval_${Date.now()}`;
+    const clampScore = (val: number) => Math.max(0, Math.min(100, Math.round(Number(val) || 0)));
+    const teknikScore = clampScore(data.teknikScore);
+    const fisikScore = clampScore(data.fisikScore);
+    const disiplinScore = clampScore(data.disiplinScore);
+    const tandingScore = clampScore(data.tandingScore);
+    const averageScore = Math.round(((teknikScore + fisikScore + disiplinScore + tandingScore) / 4) * 10) / 10;
+
+    const evaluation: StudentEvaluation = {
+      id,
+      studentId: data.studentId,
+      studentName: data.studentName.slice(0, 150),
+      studentMemberId: data.studentMemberId.slice(0, 50),
+      branch: data.branch.slice(0, 100),
+      beltRank: data.beltRank.slice(0, 50),
+      evaluatorId: data.evaluatorId,
+      evaluatorName: data.evaluatorName.slice(0, 150),
+      evaluatorRole: data.evaluatorRole,
+      date: data.date,
+      sessionTitle: data.sessionTitle.slice(0, 200),
+      attendanceStatus: data.attendanceStatus,
+      teknikScore,
+      fisikScore,
+      disiplinScore,
+      tandingScore,
+      averageScore,
+      notes: (data.notes || '').slice(0, 1000),
+      createdAtTimestamp: Date.now()
+    };
+
+    setStudentEvaluations((prev) => {
+      const exists = prev.some((e) => e.id === id);
+      const next = exists ? prev.map((e) => (e.id === id ? evaluation : e)) : [evaluation, ...prev];
+      return next.sort((a, b) => (b.createdAtTimestamp || 0) - (a.createdAtTimestamp || 0));
+    });
+
+    try {
+      await setDoc(doc(db, STUDENT_EVALUATIONS_COLLECTION, id), evaluation);
+      return { success: true, message: `Absensi & nilai kemajuan ${evaluation.studentName} berhasil disimpan!`, evaluation };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `${STUDENT_EVALUATIONS_COLLECTION}/${id}`);
+      return { success: true, message: `Absensi & nilai ${evaluation.studentName} disimpan secara lokal.`, evaluation };
+    }
+  };
+
+  const deleteStudentEvaluation = async (id: string) => {
+    setStudentEvaluations((prev) => prev.filter((e) => e.id !== id));
+    try {
+      await deleteDoc(doc(db, STUDENT_EVALUATIONS_COLLECTION, id));
+      return { success: true, message: 'Catatan evaluasi siswa berhasil dihapus.' };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `${STUDENT_EVALUATIONS_COLLECTION}/${id}`);
+      return { success: true, message: 'Catatan evaluasi dihapus dari cache lokal.' };
+    }
+  };
+
+  const getStudentEvaluations = (studentId: string) => {
+    return studentEvaluations.filter((e) => e.studentId === studentId);
+  };
+
   // Admin User & Password Management
   const adminUpdateUser = async (userId: string, updatedData: Partial<User>) => {
     // Optimistically update local users
@@ -1541,7 +1681,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const updateKTAConfig = async (newConfig: Partial<KTACardConfig>) => {
-    const updated: KTACardConfig = { ...ktaConfig, ...newConfig };
+    const updated: KTACardConfig = { ...ktaConfig, ...newConfig, showMrzZone: false };
     setKTAConfig(updated);
     try {
       localStorage.setItem(LOCAL_KTA_CONFIG_KEY, JSON.stringify(updated));
@@ -2102,6 +2242,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         beltRanks,
         passwordResetRequests,
         galleryPhotos,
+        studentEvaluations,
         config,
         registrationConfig,
         ktaConfig,
@@ -2143,6 +2284,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         cancelRegistration,
         updateRegistrationStatus,
         getUserRegistrations,
+        saveStudentEvaluation,
+        deleteStudentEvaluation,
+        getStudentEvaluations,
         requestPasswordReset,
         requestPasswordResetOTP,
         verifyPasswordResetOTP,

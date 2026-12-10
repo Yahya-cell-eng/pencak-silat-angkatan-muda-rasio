@@ -7,22 +7,22 @@ const articlesMeta: Record<string, { title: string; excerpt: string; imageUrl: s
   art_01: {
     title: 'Mengenal Angkatan Muda Rasio (PAMUR): Sejarah, Asas, dan Filosofi Perguruan',
     excerpt: 'Menelusuri jejak langkah pendirian PAMUR sejak 1951 di Madura oleh Raden Hasan Habudin serta prinsip rasio dalam gerak pencak silat.',
-    imageUrl: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=1200&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-showcase.jpg',
   },
   art_02: {
     title: 'Tips Mempersiapkan Diri Menghadapi Ujian Kenaikan Tingkat (UKT) Sabuk',
     excerpt: 'Panduan lengkap bagi anggota sabuk Putih, Kuning, dan Hijau untuk menguasai materi fisik, jurus wajib, dan ketahanan mental.',
-    imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=1200&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-ukt.jpg',
   },
   art_03: {
     title: 'Kontingen PAMUR Raih 5 Emas di Kejuaraan Pencak Silat Antar Paguyuban 2026',
     excerpt: 'Prestasi gemilang diraih pesilat muda PAMUR cabang Jawa Timur dan Madura dalam kategori tanding dan seni ganda.',
-    imageUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=1200&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-tanding.jpg',
   },
   art_04: {
     title: 'Pendaftaran Program Pemusatan Latihan Atlet Tanding Periode Semester II',
     excerpt: 'Pengumuman resmi pembukaan seleksi atlet tanding dan pembinaan khusus bagi pesilat berprestasi usia 15-24 tahun.',
-    imageUrl: 'https://images.unsplash.com/photo-1517438322307-e67111335449?w=1200&auto=format&fit=crop&q=80',
+    imageUrl: '/images/pamur-showcase.jpg',
   },
 };
 
@@ -82,6 +82,20 @@ export default defineConfig(() => {
           },
         },
       },
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'd3',
+        'html-to-image',
+        'lucide-react',
+        'motion/react',
+        'xlsx',
+        'firebase/app',
+        'firebase/firestore',
+        'firebase/auth'
+      ],
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
