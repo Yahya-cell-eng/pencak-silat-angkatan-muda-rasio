@@ -88,6 +88,13 @@ import {
   ChevronDown
 } from 'lucide-react';
 
+const normalizeRole = (role: unknown): UserRole => {
+  const clean = String(role ?? '').trim().toLowerCase();
+  if (clean === 'admin') return 'admin';
+  if (clean === 'pelatih' || clean === 'coach') return 'pelatih';
+  return 'anggota';
+};
+
 export const AdminDashboard: React.FC = () => {
   const { currentUser } = useAuth();
   const { 
@@ -112,6 +119,7 @@ export const AdminDashboard: React.FC = () => {
     resetBeltRanksToDefault,
     adminBulkImportMembers,
     adminUpdateUser, 
+    adminChangeUserRole,
     adminResetPassword, 
     adminCreateUser, 
     adminDeleteUser,
@@ -542,7 +550,13 @@ Eka Rahmawati,eka.rahmawati@gmail.com,3525052511010005,Gresik,2001-11-25,0812345
       const phone = obj['no telepon'] || obj['telepon'] || obj['phone'] || obj['no wa'] || cols[5] || '0812-3456-7890';
       const beltRank = (obj['sabuk'] || obj['tingkat sabuk'] || obj['belt'] || cols[6] || 'Putih') as BeltRankLevel;
       const ranting = obj['ranting'] || obj['cabang'] || cols[7] || 'Ranting Kebomas';
-      const role = (obj['role'] || 'anggota') as UserRole;
+      const rawRole = String(obj['role'] || obj['peran'] || 'anggota').toLowerCase().trim();
+      const role: UserRole =
+        rawRole === 'admin'
+          ? 'admin'
+          : rawRole === 'pelatih' || rawRole === 'coach'
+          ? 'pelatih'
+          : 'anggota';
       const emergencyContact = obj['kontak darurat'] || obj['wali'] || '';
 
       if (name) {
@@ -662,9 +676,17 @@ Eka Rahmawati,eka.rahmawati@gmail.com,3525052511010005,Gresik,2001-11-25,0812345
   const [addMemBranch, setAddMemBranch] = useState(branches[0]?.name || 'Ranting Kebomas');
   const [addMemBelt, setAddMemBelt] = useState<BeltRankLevel>('Dasar');
   const [addMemStatus, setAddMemStatus] = useState<'active' | 'pending' | 'inactive'>('active');
+  const [addMemRole, setAddMemRole] = useState<UserRole>('anggota');
   const [addMemJoinYear, setAddMemJoinYear] = useState<number>(new Date().getFullYear());
   const [addMemEmergency, setAddMemEmergency] = useState('');
   const [addMemBio, setAddMemBio] = useState('');
+  const [updatingRoleUserId, setUpdatingRoleUserId] = useState<string | null>(null);
+  const [pendingRoleConfirm, setPendingRoleConfirm] = useState<{
+    user: User;
+    newRole: UserRole;
+    mode: 'role-only' | 'full-edit';
+    patch?: User;
+  } | null>(null);
 
   // Auto generator helper for new member registration
   const generateRandomPassword = () => {
@@ -680,6 +702,26 @@ Eka Rahmawati,eka.rahmawati@gmail.com,3525052511010005,Gresik,2001-11-25,0812345
     } else {
       showNotification('error', 'Gagal memverifikasi: ' + res.message);
     }
+  };
+
+  const executeRoleChange = async (targetUser: User, newRole: UserRole) => {
+    setUpdatingRoleUserId(targetUser.id);
+    const res = await adminChangeUserRole(targetUser.id, newRole);
+    setUpdatingRoleUserId(null);
+    showNotification(res.success ? 'success' : 'error', res.message);
+  };
+
+  const handleRoleChange = async (targetUser: User, newRole: UserRole) => {
+    const currentRole = normalizeRole(targetUser.role);
+    const targetRole = normalizeRole(newRole);
+    if (currentRole === targetRole) return;
+
+    if (currentUser?.id === targetUser.id && currentRole === 'admin' && targetRole !== 'admin') {
+      setPendingRoleConfirm({ user: targetUser, newRole: targetRole, mode: 'role-only' });
+      return;
+    }
+
+    await executeRoleChange(targetUser, targetRole);
   };
 
   const handleSendWhatsAppNotification = (member: User) => {
@@ -730,6 +772,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState<string>('Semua');
   const [selectedUserForEdit, setSelectedUserForEdit] = useState<User | null>(null);
+  const [isSavingUserEdit, setIsSavingUserEdit] = useState(false);
   const [resetPasswordUserId, setResetPasswordUserId] = useState<string | null>(null);
   const [newPasswordValue, setNewPasswordValue] = useState('');
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState(false);
@@ -741,6 +784,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
   const [memberTabBranchFilter, setMemberTabBranchFilter] = useState('Semua');
   const [memberTabBeltFilter, setMemberTabBeltFilter] = useState('Semua');
   const [memberTabStatusFilter, setMemberTabStatusFilter] = useState('Semua');
+  const [memberTabRoleFilter, setMemberTabRoleFilter] = useState('Semua');
   const [memberTabYearFilter, setMemberTabYearFilter] = useState('Semua');
 
   // New User Form State
@@ -1406,9 +1450,6 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
       {activeAdminTab === 'new_members' && (() => {
         // Compute filtered members for this view
         const filteredMembers = users.filter((u) => {
-          // Exclude admin unless specifically searching
-          if (u.role === 'admin' && newMemberStatusFilter !== 'admin') return false;
-
           // Search term
           const q = newMemberSearch.toLowerCase().trim();
           if (q) {
@@ -1710,7 +1751,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
             <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
               <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                 <div className="text-xs font-bold text-slate-700 flex items-center gap-2">
-                  <span>Menampilkan {filteredMembers.length} dari total {users.filter(u => u.role === 'anggota').length} Pesilat</span>
+                  <span>Menampilkan {filteredMembers.length} dari total {users.length} Pengguna ({users.filter(u => normalizeRole(u.role) === 'anggota').length} Siswa)</span>
                   {filteredMembers.length === 0 && (
                     <span className="text-red-600 font-normal">(Tidak ditemukan data yang sesuai)</span>
                   )}
@@ -1829,23 +1870,50 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                             </span>
                           </td>
 
-                          {/* Status */}
+                          {/* Status & Peran */}
                           <td className="p-3.5">
-                            {isPending ? (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1 w-fit">
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse"></span>
-                                Menunggu Verifikasi
-                              </span>
-                            ) : mem.status === 'active' ? (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-fit">
-                                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                Aktif / Terverifikasi
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                                Non-Aktif
-                              </span>
-                            )}
+                            <div className="space-y-1.5">
+                              {isPending ? (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1 w-fit">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse"></span>
+                                  Menunggu Verifikasi
+                                </span>
+                              ) : mem.status === 'active' ? (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-fit">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                  Aktif / Terverifikasi
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                                  Non-Aktif
+                                </span>
+                              )}
+
+                              <div className="flex items-center gap-1.5">
+                                <select
+                                  aria-label={`Ubah peran ${mem.name}`}
+                                  value={normalizeRole(mem.role)}
+                                  disabled={updatingRoleUserId === mem.id}
+                                  onChange={(e) => handleRoleChange(mem, e.target.value as UserRole)}
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold border focus:outline-none focus:ring-1 focus:ring-red-700 ${
+                                    updatingRoleUserId === mem.id ? 'opacity-60 cursor-wait' : 'cursor-pointer'
+                                  } ${
+                                    normalizeRole(mem.role) === 'admin'
+                                      ? 'bg-red-50 text-red-700 border-red-200'
+                                      : normalizeRole(mem.role) === 'pelatih'
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : 'bg-slate-50 text-slate-700 border-slate-200'
+                                  }`}
+                                >
+                                  <option value="anggota">Peran: Siswa</option>
+                                  <option value="pelatih">Peran: Pelatih</option>
+                                  <option value="admin">Peran: Admin</option>
+                                </select>
+                                {updatingRoleUserId === mem.id && (
+                                  <Loader2 className="w-3 h-3 text-red-700 animate-spin" />
+                                )}
+                              </div>
+                            </div>
                           </td>
 
                           {/* Admin Actions */}
@@ -2057,8 +2125,8 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                 </div>
               </div>
 
-              {/* Ranting, Sabuk, Tahun Masuk & Status */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {/* Ranting, Sabuk, Tahun Masuk, Peran & Status */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div>
                   <label className="block text-slate-700 font-semibold mb-1">Ranting Latihan</label>
                   <select
@@ -2095,6 +2163,19 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                     {Array.from({ length: 30 }, (_, i) => new Date().getFullYear() - i).map(year => (
                       <option key={year} value={year}>Tahun {year}</option>
                     ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Peran Akun</label>
+                  <select
+                    value={addMemRole}
+                    onChange={(e) => setAddMemRole(e.target.value as UserRole)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-red-700 focus:outline-none focus:border-red-700 focus:bg-white font-bold"
+                  >
+                    <option value="anggota">Siswa (Anggota)</option>
+                    <option value="pelatih">Pelatih</option>
+                    <option value="admin">Admin</option>
                   </select>
                 </div>
 
@@ -2157,7 +2238,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                     name: addMemName.trim(),
                     email: finalEmail,
                     password: finalPassword,
-                    role: 'anggota',
+                    role: addMemRole,
                     memberId: officialMemberId,
                     phone: addMemPhone.trim() || '-',
                     nik: addMemNik.trim(),
@@ -2354,6 +2435,17 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                 >
                   <Printer className="w-3.5 h-3.5 text-red-700" />
                   <span>Cetak KTA</span>
+                </button>
+                <button
+                  onClick={() => {
+                    const target = selectedMemberForDetail;
+                    setSelectedMemberForDetail(null);
+                    setSelectedUserForEdit(target);
+                  }}
+                  className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg text-xs flex items-center gap-1.5"
+                >
+                  <Edit className="w-3.5 h-3.5" />
+                  <span>Ubah Data</span>
                 </button>
               </div>
 
@@ -4195,7 +4287,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
               <option value="Semua">Semua Peran (Role)</option>
               <option value="admin">Admin Saja</option>
               <option value="pelatih">Pelatih Saja</option>
-              <option value="anggota">Anggota Saja</option>
+              <option value="anggota">Siswa (Anggota) Saja</option>
             </select>
           </div>
 
@@ -4216,12 +4308,13 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {users
                     .filter(u => {
-                      const matchesRole = userRoleFilter === 'Semua' || u.role === userRoleFilter;
+                      const matchesRole = userRoleFilter === 'Semua' || normalizeRole(u.role) === userRoleFilter;
+                      const q = userSearch.toLowerCase();
                       const matchesSearch = 
-                        u.name.toLowerCase().includes(userSearch.toLowerCase()) ||
-                        u.email.toLowerCase().includes(userSearch.toLowerCase()) ||
-                        u.memberId.toLowerCase().includes(userSearch.toLowerCase()) ||
-                        u.branch.toLowerCase().includes(userSearch.toLowerCase());
+                        (u.name || '').toLowerCase().includes(q) ||
+                        (u.email || '').toLowerCase().includes(q) ||
+                        (u.memberId || '').toLowerCase().includes(q) ||
+                        (u.branch || '').toLowerCase().includes(q);
                       return matchesRole && matchesSearch;
                     })
                     .map((user) => (
@@ -4251,15 +4344,31 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                         </td>
 
                         <td className="p-3.5">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                            user.role === 'admin'
-                              ? 'bg-red-50 text-red-700 border border-red-100'
-                              : user.role === 'pelatih'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-slate-100 text-slate-700 border border-slate-200'
-                          }`}>
-                            {user.role === 'admin' ? 'Dewan Guru (Admin)' : user.role === 'pelatih' ? 'Pelatih Ranting' : 'Pesilat (Anggota)'}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <select
+                              id={`select-user-role-${user.id}`}
+                              aria-label={`Ubah peran ${user.name}`}
+                              value={normalizeRole(user.role)}
+                              disabled={updatingRoleUserId === user.id}
+                              onChange={(e) => handleRoleChange(user, e.target.value as UserRole)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border focus:outline-none focus:ring-2 focus:ring-red-700/30 transition-colors ${
+                                updatingRoleUserId === user.id ? 'opacity-60 cursor-wait' : 'cursor-pointer'
+                              } ${
+                                normalizeRole(user.role) === 'admin'
+                                  ? 'bg-red-50 text-red-700 border-red-200'
+                                  : normalizeRole(user.role) === 'pelatih'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-slate-100 text-slate-700 border-slate-200'
+                              }`}
+                            >
+                              <option value="anggota">Siswa (Anggota)</option>
+                              <option value="pelatih">Pelatih</option>
+                              <option value="admin">Admin</option>
+                            </select>
+                            {updatingRoleUserId === user.id && (
+                              <Loader2 className="w-3.5 h-3.5 text-red-700 animate-spin" />
+                            )}
+                          </div>
                         </td>
 
                         <td className="p-3.5">
@@ -4319,9 +4428,12 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
               </table>
             </div>
           </div>
+        </div>
+      )}
 
-          {/* Modal Reset Password */}
-          {resetPasswordUserId && (
+      {/* Global User & Member Modals (Available from all Admin tabs) */}
+      {/* Modal Reset Password */}
+      {resetPasswordUserId && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
               <div className="bg-white border border-slate-200 rounded-xl p-6 w-full max-w-sm space-y-4 shadow-xl">
                 <div className="flex items-center justify-between">
@@ -4475,13 +4587,13 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                     <div>
                       <label className="block text-slate-700 font-semibold mb-1">Peran (Role)</label>
                       <select
-                        value={selectedUserForEdit.role}
-                        onChange={(e) => setSelectedUserForEdit({ ...selectedUserForEdit, role: e.target.value as UserRole })}
+                        value={normalizeRole(selectedUserForEdit.role)}
+                        onChange={(e) => setSelectedUserForEdit({ ...selectedUserForEdit, role: normalizeRole(e.target.value) })}
                         className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-red-700 focus:bg-white font-bold text-red-700"
                       >
-                        <option value="anggota">Pesilat (Anggota)</option>
-                        <option value="pelatih">Pelatih Cabang / Ranting</option>
-                        <option value="admin">Dewan Guru / Admin</option>
+                        <option value="anggota">Siswa (Anggota)</option>
+                        <option value="pelatih">Pelatih</option>
+                        <option value="admin">Admin</option>
                       </select>
                     </div>
 
@@ -4586,6 +4698,92 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                     </div>
                   </div>
 
+                  {/* Jenis Kelamin, Golongan Darah & Ukuran Seragam */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Jenis Kelamin</label>
+                      <select
+                        value={selectedUserForEdit.gender || ''}
+                        onChange={(e) => setSelectedUserForEdit({ ...selectedUserForEdit, gender: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-red-700 focus:bg-white"
+                      >
+                        <option value="">-- Pilih --</option>
+                        <option value="Laki-laki">Laki-laki</option>
+                        <option value="Perempuan">Perempuan</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Golongan Darah</label>
+                      <select
+                        value={selectedUserForEdit.bloodType || ''}
+                        onChange={(e) => setSelectedUserForEdit({ ...selectedUserForEdit, bloodType: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-red-700 focus:bg-white"
+                      >
+                        <option value="">-- Pilih --</option>
+                        <option value="A">A</option>
+                        <option value="B">B</option>
+                        <option value="AB">AB</option>
+                        <option value="O">O</option>
+                        <option value="Belum Diketahui">Belum Diketahui</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Ukuran Seragam</label>
+                      <select
+                        value={selectedUserForEdit.uniformSize || ''}
+                        onChange={(e) => setSelectedUserForEdit({ ...selectedUserForEdit, uniformSize: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-red-700 focus:bg-white"
+                      >
+                        <option value="">-- Pilih --</option>
+                        <option value="S">S</option>
+                        <option value="M">M</option>
+                        <option value="L">L</option>
+                        <option value="XL">XL</option>
+                        <option value="XXL">XXL</option>
+                        <option value="XXXL">XXXL</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Pekerjaan/Sekolah & Kata Sandi */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Sekolah / Kampus / Pekerjaan</label>
+                      <input
+                        type="text"
+                        value={selectedUserForEdit.occupationOrSchool || ''}
+                        onChange={(e) => setSelectedUserForEdit({ ...selectedUserForEdit, occupationOrSchool: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-red-700 focus:bg-white"
+                        placeholder="SMA N 1 Gresik / Mahasiswa / Karyawan"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Kata Sandi Akun (Min. 4 Karakter)</label>
+                      <input
+                        type="text"
+                        value={selectedUserForEdit.password || ''}
+                        onChange={(e) => setSelectedUserForEdit({ ...selectedUserForEdit, password: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 font-mono focus:outline-none focus:border-red-700 focus:bg-white"
+                        placeholder="pamur2026"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Alamat Domisili */}
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Alamat Domisili Lengkap</label>
+                    <textarea
+                      rows={2}
+                      value={selectedUserForEdit.address || ''}
+                      onChange={(e) => setSelectedUserForEdit({ ...selectedUserForEdit, address: e.target.value })}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-red-700 focus:bg-white"
+                      placeholder="Jl. Raya Gresik No. 10, Kec. Kebomas, Kab. Gresik"
+                    />
+                  </div>
+
                   {/* Kontak Darurat & Catatan */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -4596,6 +4794,31 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                         onChange={(e) => setSelectedUserForEdit({ ...selectedUserForEdit, emergencyContact: e.target.value })}
                         className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-red-700 focus:bg-white"
                         placeholder="081299998888 (Ayah)"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Catatan Kesehatan / Alergi</label>
+                      <input
+                        type="text"
+                        value={selectedUserForEdit.healthNotes || ''}
+                        onChange={(e) => setSelectedUserForEdit({ ...selectedUserForEdit, healthNotes: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-red-700 focus:bg-white"
+                        placeholder="Sehat / Tidak ada riwayat cedera"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Motivasi & Catatan Admin */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Motivasi Bergabung</label>
+                      <input
+                        type="text"
+                        value={selectedUserForEdit.motivation || ''}
+                        onChange={(e) => setSelectedUserForEdit({ ...selectedUserForEdit, motivation: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-red-700 focus:bg-white"
+                        placeholder="Melestarikan silat & menjaga kebugaran"
                       />
                     </div>
 
@@ -4615,20 +4838,50 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                 <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 shrink-0">
                   <button
                     onClick={() => setSelectedUserForEdit(null)}
+                    disabled={isSavingUserEdit}
                     className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold cursor-pointer transition-colors"
                   >
                     Batal
                   </button>
                   <button
                     id="save-edit-user-btn"
+                    disabled={isSavingUserEdit}
                     onClick={async () => {
-                      const res = await adminUpdateUser(selectedUserForEdit.id, selectedUserForEdit);
+                      if (!selectedUserForEdit.name?.trim()) {
+                        showNotification('error', 'Nama lengkap anggota wajib diisi.');
+                        return;
+                      }
+                      const nextRole = normalizeRole(selectedUserForEdit.role);
+                      const originalUser = users.find((u) => u.id === selectedUserForEdit.id);
+                      const prevRole = normalizeRole(originalUser?.role);
+                      const payload: User = { ...selectedUserForEdit, role: nextRole };
+                      if (currentUser?.id === payload.id && prevRole === 'admin' && nextRole !== 'admin') {
+                        setPendingRoleConfirm({
+                          user: originalUser || payload,
+                          newRole: nextRole,
+                          mode: 'full-edit',
+                          patch: payload
+                        });
+                        return;
+                      }
+                      setIsSavingUserEdit(true);
+                      const res = await adminUpdateUser(payload.id, payload);
+                      setIsSavingUserEdit(false);
                       showNotification(res.success ? 'success' : 'error', res.message);
-                      setSelectedUserForEdit(null);
+                      if (res.success) {
+                        setSelectedUserForEdit(null);
+                      }
                     }}
-                    className="px-5 py-2 bg-red-700 hover:bg-red-800 text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer transition-colors"
+                    className="px-5 py-2 bg-red-700 hover:bg-red-800 disabled:bg-slate-400 text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer transition-colors flex items-center gap-1.5"
                   >
-                    Simpan Perubahan Data
+                    {isSavingUserEdit ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Menyimpan...</span>
+                      </>
+                    ) : (
+                      <span>Simpan Perubahan Data</span>
+                    )}
                   </button>
                 </div>
               </div>
@@ -4705,7 +4958,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                         onChange={(e) => setNewUserRole(e.target.value as UserRole)}
                         className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-red-700 focus:bg-white font-bold text-red-700"
                       >
-                        <option value="anggota">Anggota</option>
+                        <option value="anggota">Siswa (Anggota)</option>
                         <option value="pelatih">Pelatih</option>
                         <option value="admin">Admin</option>
                       </select>
@@ -4845,8 +5098,6 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
               </div>
             </div>
           )}
-        </div>
-      )}
 
       {/* ======================================================== */}
       {/* TAB: VERIFIKASI PERMOHONAN LUPA KATA SANDI */}
@@ -6019,6 +6270,9 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
             if (memberTabStatusFilter === 'pending' && u.status !== 'pending') return false;
             if (memberTabStatusFilter === 'inactive' && u.status !== 'inactive') return false;
           }
+          if (memberTabRoleFilter !== 'Semua' && normalizeRole(u.role) !== memberTabRoleFilter) {
+            return false;
+          }
           if (memberTabYearFilter !== 'Semua') {
             const targetYear = parseInt(memberTabYearFilter);
             const userYear = u.joinYear || (u.joinDate ? parseInt(u.joinDate.split('-')[0]) : null);
@@ -6029,7 +6283,9 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
 
         const activeMembersCount = users.filter(u => u.status === 'active').length;
         const pendingMembersCount = users.filter(u => u.status === 'pending').length;
-        const inactiveMembersCount = users.filter(u => u.status === 'inactive').length;
+        const adminRoleCount = users.filter(u => normalizeRole(u.role) === 'admin').length;
+        const coachRoleCount = users.filter(u => normalizeRole(u.role) === 'pelatih').length;
+        const studentRoleCount = users.filter(u => normalizeRole(u.role) === 'anggota').length;
 
         return (
           <div className="space-y-4">
@@ -6103,7 +6359,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
 
             {/* Filter & Search Bar */}
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
                 {/* Search */}
                 <div className="md:col-span-2 relative">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -6122,6 +6378,21 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                       <X className="w-3.5 h-3.5" />
                     </button>
                   )}
+                </div>
+
+                {/* Peran */}
+                <div>
+                  <select
+                    aria-label="Filter peran anggota"
+                    value={memberTabRoleFilter}
+                    onChange={(e) => setMemberTabRoleFilter(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-red-700 focus:bg-white font-semibold"
+                  >
+                    <option value="Semua">Semua Peran</option>
+                    <option value="admin">Admin ({adminRoleCount})</option>
+                    <option value="pelatih">Pelatih ({coachRoleCount})</option>
+                    <option value="anggota">Siswa ({studentRoleCount})</option>
+                  </select>
                 </div>
 
                 {/* Ranting */}
@@ -6169,13 +6440,18 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
 
               {/* Secondary Filter & Results Info */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-600">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">Menampilkan:</span>
                   <span className="font-bold text-red-700">{filteredMembersList.length}</span> dari {users.length} anggota
-                  {(memberTabSearch || memberTabBranchFilter !== 'Semua' || memberTabBeltFilter !== 'Semua' || memberTabStatusFilter !== 'Semua' || memberTabYearFilter !== 'Semua') && (
+                  <span className="hidden sm:inline text-slate-300">|</span>
+                  <span className="text-[11px] text-slate-500">
+                    {adminRoleCount} Admin &bull; {coachRoleCount} Pelatih &bull; {studentRoleCount} Siswa
+                  </span>
+                  {(memberTabSearch || memberTabRoleFilter !== 'Semua' || memberTabBranchFilter !== 'Semua' || memberTabBeltFilter !== 'Semua' || memberTabStatusFilter !== 'Semua' || memberTabYearFilter !== 'Semua') && (
                     <button
                       onClick={() => {
                         setMemberTabSearch('');
+                        setMemberTabRoleFilter('Semua');
                         setMemberTabBranchFilter('Semua');
                         setMemberTabBeltFilter('Semua');
                         setMemberTabStatusFilter('Semua');
@@ -6225,6 +6501,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                       <th className="p-3.5">Nama Pesilat & Email</th>
                       <th className="p-3.5">NIK & TTL</th>
                       <th className="p-3.5">Ranting Silat</th>
+                      <th className="p-3.5">Peran</th>
                       <th className="p-3.5">Tingkat Sabuk</th>
                       <th className="p-3.5">No. WhatsApp</th>
                       <th className="p-3.5">Angkatan / Tgl</th>
@@ -6235,7 +6512,7 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                   <tbody className="divide-y divide-slate-100 text-slate-700">
                     {filteredMembersList.length === 0 ? (
                       <tr>
-                        <td colSpan={10} className="p-8 text-center text-slate-400">
+                        <td colSpan={11} className="p-8 text-center text-slate-400">
                           Tidak ada data anggota yang sesuai dengan filter pencarian.
                         </td>
                       </tr>
@@ -6253,11 +6530,6 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                           <td className="p-3.5">
                             <div className="font-bold text-slate-900 flex items-center gap-1.5">
                               <span>{mem.name}</span>
-                              {mem.role === 'admin' && (
-                                <span className="px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 border border-purple-100 text-[9px] font-bold">
-                                  Admin
-                                </span>
-                              )}
                             </div>
                             <div className="text-[11px] text-slate-500 font-mono">{mem.email}</div>
                           </td>
@@ -6269,6 +6541,33 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                           </td>
                           <td className="p-3.5 font-medium text-slate-800">
                             {mem.branch}
+                          </td>
+                          <td className="p-3.5">
+                            <div className="flex items-center gap-1.5">
+                              <select
+                                id={`member-role-select-${mem.id}`}
+                                aria-label={`Ubah peran ${mem.name}`}
+                                value={normalizeRole(mem.role)}
+                                disabled={updatingRoleUserId === mem.id}
+                                onChange={(e) => handleRoleChange(mem, e.target.value as UserRole)}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border focus:outline-none focus:ring-2 focus:ring-red-700/30 transition-colors ${
+                                  updatingRoleUserId === mem.id ? 'opacity-60 cursor-wait' : 'cursor-pointer'
+                                } ${
+                                  normalizeRole(mem.role) === 'admin'
+                                    ? 'bg-red-50 text-red-700 border-red-200'
+                                    : normalizeRole(mem.role) === 'pelatih'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                                }`}
+                              >
+                                <option value="anggota">Siswa</option>
+                                <option value="pelatih">Pelatih</option>
+                                <option value="admin">Admin</option>
+                              </select>
+                              {updatingRoleUserId === mem.id && (
+                                <Loader2 className="w-3.5 h-3.5 text-red-700 animate-spin" />
+                              )}
+                            </div>
                           </td>
                           <td className="p-3.5">
                             <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-800 border border-slate-200">
@@ -6751,6 +7050,59 @@ Tetap semangat berlatih, junjung tinggi budi luhur dan ketajaman rasio silat!`;
                 className="px-4 py-2 bg-red-700 hover:bg-red-800 text-white rounded-lg text-xs font-bold"
               >
                 {isSavingBranch ? 'Menghapus...' : 'Ya, Hapus Ranting'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* In-app Confirmation Modal for Self-Demotion Role Change */}
+      {pendingRoleConfirm && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-md space-y-4 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+                <AlertCircle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-slate-900">Konfirmasi Perubahan Peran Akun Sendiri</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Anda akan mengubah peran akun Anda sendiri (<span className="font-semibold">{pendingRoleConfirm.user.name}</span>) menjadi{' '}
+                  <span className="font-bold text-red-700">
+                    {pendingRoleConfirm.newRole === 'pelatih' ? 'Pelatih' : 'Siswa (Anggota)'}
+                  </span>
+                  . Setelah perubahan ini tersimpan, Anda akan kehilangan akses ke Dashboard Admin. Lanjutkan?
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setPendingRoleConfirm(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const pending = pendingRoleConfirm;
+                  setPendingRoleConfirm(null);
+                  if (pending.mode === 'full-edit' && pending.patch) {
+                    setIsSavingUserEdit(true);
+                    const res = await adminUpdateUser(pending.patch.id, pending.patch);
+                    setIsSavingUserEdit(false);
+                    showNotification(res.success ? 'success' : 'error', res.message);
+                    if (res.success) {
+                      setSelectedUserForEdit(null);
+                    }
+                  } else {
+                    await executeRoleChange(pending.user, pending.newRole);
+                  }
+                }}
+                className="px-4 py-2 bg-red-700 hover:bg-red-800 text-white rounded-lg text-xs font-bold cursor-pointer"
+              >
+                Ya, Ubah Peran
               </button>
             </div>
           </div>

@@ -350,7 +350,9 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab, onOpe
                   <div>
                     <div className="font-bold text-sm text-slate-900">{currentUser.name}</div>
                     <div className="text-xs text-red-700 font-mono font-semibold">{currentUser.memberId}</div>
-                    <div className="text-[10px] text-slate-500">Sabuk {currentUser.beltRank} &bull; {currentUser.role}</div>
+                    <div className="text-[10px] text-slate-500">
+                      Sabuk {currentUser.beltRank} &bull; {currentUser.role === 'admin' ? 'Admin' : currentUser.role === 'pelatih' ? 'Pelatih' : 'Siswa'}
+                    </div>
                   </div>
                 </div>
                 <button

@@ -4,6 +4,7 @@ import {
   TrainingSchedule, 
   TrainingRegistration, 
   User, 
+  UserRole,
   RegistrationStatus,
   AppConfig,
   BranchInfo,
@@ -139,6 +140,7 @@ interface DataContextType {
 
   // Admin User & Password Management
   adminUpdateUser: (userId: string, updatedData: Partial<User>) => Promise<{ success: boolean; message: string }>;
+  adminChangeUserRole: (userId: string, newRole: UserRole) => Promise<{ success: boolean; message: string }>;
   adminResetPassword: (userId: string, newPassword: string) => Promise<{ success: boolean; message: string }>;
   adminCreateUser: (userData: Omit<User, 'id'>) => Promise<{ success: boolean; message: string; user?: User }>;
   adminDeleteUser: (userId: string) => Promise<{ success: boolean; message: string }>;
@@ -179,6 +181,66 @@ const LOCAL_PASSWORD_RESETS_KEY = 'pamur_cached_password_resets_v2';
 const LOCAL_GALLERY_KEY = 'pamur_cached_gallery_photos_v1';
 const LOCAL_STUDENT_EVALUATIONS_KEY = 'pamur_cached_student_evaluations_v1';
 
+const normalizeRoleValue = (role: unknown): UserRole => {
+  const clean = String(role ?? '').trim().toLowerCase();
+  if (clean === 'admin') return 'admin';
+  if (clean === 'pelatih' || clean === 'coach') return 'pelatih';
+  return 'anggota';
+};
+
+const normalizeUserDoc = (raw: Partial<User>, docId?: string): User => {
+  const canonicalId = (docId || raw.id || '').trim();
+  return {
+    ...raw,
+    id: canonicalId,
+    name: typeof raw.name === 'string' ? raw.name : '',
+    email: typeof raw.email === 'string' ? raw.email : '',
+    password: typeof raw.password === 'string' ? raw.password : '',
+    role: normalizeRoleValue(raw.role),
+    memberId: typeof raw.memberId === 'string' ? raw.memberId : '',
+    phone: typeof raw.phone === 'string' ? raw.phone : '',
+    branch: typeof raw.branch === 'string' ? raw.branch : '',
+    beltRank: typeof raw.beltRank === 'string' && raw.beltRank ? raw.beltRank : 'Putih',
+    joinDate: typeof raw.joinDate === 'string' ? raw.joinDate : '',
+    status: raw.status === 'pending' || raw.status === 'inactive' ? raw.status : 'active',
+  } as User;
+};
+
+const stripUndefinedFields = (obj: Record<string, any>): Record<string, any> => {
+  const cleaned: Record<string, any> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) {
+      cleaned[k] = v;
+    }
+  }
+  return cleaned;
+};
+
+const isNotFoundFirestoreError = (error: unknown): boolean => {
+  const code = (error as { code?: string })?.code || '';
+  const msg = error instanceof Error ? error.message : String(error);
+  return code === 'not-found' || msg.includes('No document to update');
+};
+
+const formatFirestoreWriteError = (error: unknown, fallback: string): string => {
+  const code = (error as { code?: string })?.code || '';
+  const msg = error instanceof Error ? error.message : String(error);
+  const lower = msg.toLowerCase();
+  if (code === 'permission-denied' || lower.includes('permission-denied') || lower.includes('missing or insufficient permissions')) {
+    return 'Gagal menyimpan ke database cloud: izin akses ditolak (periksa aturan Firestore).';
+  }
+  if (code === 'resource-exhausted' || lower.includes('quota') || lower.includes('resource-exhausted')) {
+    return 'Gagal menyimpan ke database cloud: kuota database sementara penuh.';
+  }
+  if (code === 'unavailable' || lower.includes('offline') || lower.includes('unavailable') || lower.includes('could not reach')) {
+    return 'Gagal menyimpan ke database cloud: koneksi sedang offline atau tidak stabil.';
+  }
+  if (code === 'invalid-argument' || lower.includes('invalid-argument')) {
+    return 'Gagal menyimpan ke database cloud: format data tidak valid.';
+  }
+  return fallback;
+};
+
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [articles, setArticles] = useState<Article[]>(() => {
     try {
@@ -213,11 +275,16 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [users, setUsers] = useState<User[]>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_USERS_KEY);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.map((u) => normalizeUserDoc(u, u?.id));
+        }
+      }
     } catch {
       // ignore
     }
-    return INITIAL_USERS;
+    return INITIAL_USERS.map((u) => normalizeUserDoc(u, u.id));
   });
 
   const [branches, setBranches] = useState<BranchInfo[]>(() => {
@@ -667,7 +734,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       (snapshot) => {
         const list: User[] = [];
         snapshot.forEach((docSnap) => {
-          list.push(docSnap.data() as User);
+          list.push(normalizeUserDoc(docSnap.data() as Partial<User>, docSnap.id));
         });
         if (list.length > 0) {
           setUsers(list);
@@ -1528,16 +1595,242 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   // Admin User & Password Management
+  const normalizeRoleInput = (role: string): UserRole => normalizeRoleValue(role);
+
+  const getRoleDisplayName = (role: UserRole) => {
+    if (role === 'admin') return 'Admin';
+    if (role === 'pelatih') return 'Pelatih';
+    return 'Siswa (Anggota)';
+  };
+
+  const persistUserPatchToFirestore = async (
+    userId: string,
+    patch: Record<string, any>,
+    fullUserFallback: User
+  ) => {
+    const userRef = doc(db, USERS_COLLECTION, userId);
+    const cleanPatch = stripUndefinedFields(patch);
+    try {
+      await updateDoc(userRef, cleanPatch);
+    } catch (error) {
+      if (isNotFoundFirestoreError(error)) {
+        const cleanFull = stripUndefinedFields({
+          ...fullUserFallback,
+          ...cleanPatch,
+          id: userId,
+          name: (cleanPatch.name || fullUserFallback.name || 'Pesilat PAMUR').trim().slice(0, 150),
+          role: normalizeRoleValue(cleanPatch.role ?? fullUserFallback.role),
+        });
+        await setDoc(userRef, cleanFull, { merge: true });
+      } else {
+        throw error;
+      }
+    }
+  };
+
   const adminUpdateUser = async (userId: string, updatedData: Partial<User>) => {
+    const target = users.find(u => u.id === userId);
+    if (!target) {
+      return { success: false, message: 'Data anggota tidak ditemukan.' };
+    }
+
+    const targetRole = normalizeRoleInput(target.role);
+    const rawPatch: Partial<User> = { ...updatedData };
+    if (rawPatch.name !== undefined) {
+      const trimmedName = String(rawPatch.name).trim();
+      if (!trimmedName) {
+        return { success: false, message: 'Nama lengkap anggota tidak boleh kosong.' };
+      }
+      rawPatch.name = trimmedName.slice(0, 150);
+    }
+
+    if (rawPatch.email !== undefined) {
+      const trimmedEmail = String(rawPatch.email).trim();
+      if (!trimmedEmail) {
+        return { success: false, message: 'Email anggota tidak boleh kosong.' };
+      }
+      const isEmailChanged = trimmedEmail.toLowerCase() !== (target.email || '').trim().toLowerCase();
+      if (isEmailChanged) {
+        const duplicateEmail = users.some(
+          (u) => u.id !== userId && (u.email || '').trim().toLowerCase() === trimmedEmail.toLowerCase()
+        );
+        if (duplicateEmail) {
+          return { success: false, message: `Email "${trimmedEmail}" sudah digunakan oleh anggota lain.` };
+        }
+      }
+      rawPatch.email = trimmedEmail;
+    }
+
+    if (rawPatch.password !== undefined) {
+      const trimmedPw = String(rawPatch.password).trim();
+      const isPasswordChanged = trimmedPw !== (target.password || '').trim();
+      if (isPasswordChanged && trimmedPw.length < 4) {
+        return { success: false, message: 'Kata sandi minimal 4 karakter.' };
+      }
+      rawPatch.password = trimmedPw;
+    }
+
+    if (rawPatch.role !== undefined) {
+      rawPatch.role = normalizeRoleInput(rawPatch.role);
+      if (targetRole === 'admin' && rawPatch.role !== 'admin') {
+        const adminCount = users.filter(u => normalizeRoleInput(u.role) === 'admin').length;
+        if (adminCount <= 1) {
+          return { success: false, message: 'Tidak dapat mengubah peran admin utama yang tersisa.' };
+        }
+      }
+    }
+
+    // Strip undefined fields (Firestore rejects undefined) and avoid overwriting id
+    const cleanEntries = Object.entries(rawPatch).filter(
+      ([key, value]) => key !== 'id' && value !== undefined
+    );
+    const normalizedPatch = Object.fromEntries(cleanEntries) as Partial<User>;
+
+    const nextName = (normalizedPatch.name ?? target.name ?? 'Pesilat PAMUR').trim().slice(0, 150);
+    const nextRole = normalizeRoleInput(normalizedPatch.role ?? targetRole);
+    const nextMemberId = normalizedPatch.memberId ?? target.memberId;
+    const nextBelt = normalizedPatch.beltRank ?? target.beltRank;
+    const nextBranch = normalizedPatch.branch ?? target.branch;
+
+    // Guarantee firestore.rules required fields remain valid on update
+    normalizedPatch.name = nextName;
+    normalizedPatch.role = nextRole;
+
+    const prevUsersSnapshot = target;
+    const prevRegsSnapshot = registrations;
+    const prevEvalsSnapshot = studentEvaluations;
+
     // Optimistically update local users
-    setUsers(prev => prev.map(u => u.id === userId ? { ...u, ...updatedData } : u));
+    const mergedUser: User = { ...target, ...normalizedPatch, id: userId };
+    setUsers(prev => prev.map(u => u.id === userId ? mergedUser : u));
+
+    // Keep linked registrations & student evaluations in sync when core member identity changes
+    const identityChanged =
+      nextName !== target.name ||
+      nextMemberId !== target.memberId ||
+      nextBelt !== target.beltRank ||
+      nextBranch !== target.branch;
+
+    const affectedRegs = identityChanged ? registrations.filter(r => r.userId === userId) : [];
+    const affectedEvals = identityChanged ? studentEvaluations.filter(e => e.studentId === userId) : [];
+
+    if (affectedRegs.length > 0) {
+      setRegistrations(prev =>
+        prev.map(r =>
+          r.userId === userId
+            ? {
+                ...r,
+                userName: nextName,
+                userMemberId: nextMemberId,
+                userBelt: nextBelt,
+                branch: nextBranch,
+              }
+            : r
+        )
+      );
+    }
+
+    if (affectedEvals.length > 0) {
+      setStudentEvaluations(prev =>
+        prev.map(e =>
+          e.studentId === userId
+            ? {
+                ...e,
+                studentName: nextName,
+                studentMemberId: nextMemberId,
+                beltRank: nextBelt,
+                branch: nextBranch,
+              }
+            : e
+        )
+      );
+    }
 
     try {
-      await updateDoc(doc(db, USERS_COLLECTION, userId), updatedData);
-      return { success: true, message: 'Data anggota berhasil diperbarui.' };
+      await persistUserPatchToFirestore(userId, normalizedPatch as Record<string, any>, mergedUser);
+
+      if (affectedRegs.length > 0) {
+        await Promise.all(
+          affectedRegs.map((r) =>
+            updateDoc(doc(db, REGISTRATIONS_COLLECTION, r.id), {
+              userName: nextName,
+              userMemberId: nextMemberId,
+              userBelt: nextBelt,
+              branch: nextBranch,
+            }).catch(() => {})
+          )
+        );
+      }
+
+      if (affectedEvals.length > 0) {
+        await Promise.all(
+          affectedEvals.map((ev) =>
+            updateDoc(doc(db, STUDENT_EVALUATIONS_COLLECTION, ev.id), {
+              studentName: nextName,
+              studentMemberId: nextMemberId,
+              beltRank: nextBelt,
+              branch: nextBranch,
+            }).catch(() => {})
+          )
+        );
+      }
+
+      return { success: true, message: `Data anggota "${nextName}" berhasil diperbarui.` };
     } catch (error) {
+      // Revert optimistic state so UI reflects actual cloud state
+      setUsers(prev => prev.map(u => u.id === userId ? prevUsersSnapshot : u));
+      if (affectedRegs.length > 0) setRegistrations(prevRegsSnapshot);
+      if (affectedEvals.length > 0) setStudentEvaluations(prevEvalsSnapshot);
       handleFirestoreError(error, OperationType.UPDATE, `${USERS_COLLECTION}/${userId}`);
-      return { success: true, message: 'Data anggota berhasil diperbarui (disimpan di cache lokal).' };
+      return {
+        success: false,
+        message: formatFirestoreWriteError(error, `Gagal memperbarui data "${nextName}". Silakan coba lagi.`)
+      };
+    }
+  };
+
+  const adminChangeUserRole = async (userId: string, newRole: UserRole) => {
+    const target = users.find(u => u.id === userId);
+    if (!target) {
+      return { success: false, message: 'Data pengguna tidak ditemukan.' };
+    }
+
+    const currentRole = normalizeRoleInput(target.role);
+    const safeRole = normalizeRoleInput(newRole);
+    if (currentRole === 'admin' && safeRole !== 'admin') {
+      const adminCount = users.filter(u => normalizeRoleInput(u.role) === 'admin').length;
+      if (adminCount <= 1) {
+        return { success: false, message: 'Tidak dapat mengubah peran admin utama yang tersisa.' };
+      }
+    }
+
+    if (currentRole === safeRole && target.role === safeRole) {
+      return { success: true, message: `Peran ${target.name} sudah ${getRoleDisplayName(safeRole)}.` };
+    }
+
+    const safeName = (target.name || 'Pesilat PAMUR').trim().slice(0, 150);
+    const previousRole = target.role;
+    const updatedUser: User = { ...target, id: userId, name: safeName, role: safeRole };
+
+    setUsers(prev => prev.map(u => u.id === userId ? { ...u, role: safeRole } : u));
+
+    try {
+      await persistUserPatchToFirestore(userId, { role: safeRole, name: safeName }, updatedUser);
+      return {
+        success: true,
+        message: `Peran "${safeName}" berhasil diubah menjadi ${getRoleDisplayName(safeRole)}.`
+      };
+    } catch (error) {
+      // Revert only the affected user's role so UI matches persisted state
+      setUsers(prev => prev.map(u => u.id === userId ? { ...u, role: previousRole } : u));
+      handleFirestoreError(error, OperationType.UPDATE, `${USERS_COLLECTION}/${userId}`);
+      return {
+        success: false,
+        message: formatFirestoreWriteError(
+          error,
+          `Gagal mengubah peran "${safeName}" menjadi ${getRoleDisplayName(safeRole)}. Silakan coba lagi.`
+        )
+      };
     }
   };
 
@@ -1559,14 +1852,17 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const adminCreateUser = async (userData: Omit<User, 'id'>) => {
-    const existing = users.find(u => u.email.toLowerCase() === userData.email.toLowerCase());
+    const cleanEmail = (userData.email || '').trim().toLowerCase();
+    const existing = users.find(u => (u.email || '').trim().toLowerCase() === cleanEmail);
     if (existing) {
       return { success: false, message: 'Email sudah terdaftar dalam sistem.' };
     }
 
     const id = `usr_${Date.now()}`;
+    const safeRole = normalizeRoleInput(userData.role);
     const newUser: User = {
       ...userData,
+      role: safeRole,
       id
     };
 
@@ -1574,11 +1870,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUsers(prev => [newUser, ...prev]);
 
     try {
-      await setDoc(doc(db, USERS_COLLECTION, id), newUser);
-      return { success: true, message: `Akun ${newUser.role === 'admin' ? 'Admin' : 'Anggota'} berhasil disimpan!`, user: newUser };
+      await setDoc(doc(db, USERS_COLLECTION, id), stripUndefinedFields(newUser));
+      return { success: true, message: `Akun ${getRoleDisplayName(newUser.role)} berhasil disimpan!`, user: newUser };
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `${USERS_COLLECTION}/${id}`);
-      return { success: true, message: `Akun ${newUser.role === 'admin' ? 'Admin' : 'Anggota'} berhasil dibuat (disimpan di cache lokal).`, user: newUser };
+      return { success: true, message: `Akun ${getRoleDisplayName(newUser.role)} berhasil dibuat (disimpan di cache lokal).`, user: newUser };
     }
   };
 
@@ -2147,7 +2443,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         name: raw.name.trim(),
         email: generatedEmail,
         password: generatedPassword,
-        role: raw.role || 'anggota',
+        role: normalizeRoleValue(raw.role || 'anggota'),
         memberId: generatedMemberId,
         phone: raw.phone?.trim() || '-',
         birthDate: raw.birthDate?.trim() || '',
@@ -2295,6 +2591,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         rejectPasswordReset,
         deletePasswordResetRequest,
         adminUpdateUser,
+        adminChangeUserRole,
         adminResetPassword,
         adminCreateUser,
         adminDeleteUser,

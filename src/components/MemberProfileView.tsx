@@ -367,7 +367,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
 
             {/* Role Badge */}
             <span className="absolute -top-2 -left-2 px-2.5 py-0.5 rounded-md text-[9px] font-bold bg-slate-900 text-white shadow-xs uppercase tracking-wider">
-              {currentUser.role === 'admin' ? 'ADMIN' : currentUser.role === 'pelatih' ? 'PELATIH' : 'ANGGOTA'}
+              {currentUser.role === 'admin' ? 'ADMIN' : currentUser.role === 'pelatih' ? 'PELATIH' : 'SISWA'}
             </span>
           </div>
 

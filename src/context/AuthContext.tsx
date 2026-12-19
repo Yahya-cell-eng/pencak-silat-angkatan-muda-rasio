@@ -49,6 +49,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const CURRENT_USER_KEY = 'pamur_current_user_v1';
 const USERS_COLLECTION = 'users';
 
+const normalizeAuthRole = (role: unknown): User['role'] => {
+  const clean = String(role ?? '').trim().toLowerCase();
+  if (clean === 'admin') return 'admin';
+  if (clean === 'pelatih' || clean === 'coach') return 'pelatih';
+  return 'anggota';
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [users, setUsers] = useState<User[]>(INITIAL_USERS);
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
@@ -58,10 +65,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const parsed = JSON.parse(savedUser);
         if (parsed.beltRank === 'Hitam (Pendekar)') {
           parsed.beltRank = 'Hitam';
-          try {
-            localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(parsed));
-          } catch { /* ignore */ }
         }
+        parsed.role = normalizeAuthRole(parsed.role);
+        try {
+          localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(parsed));
+        } catch { /* ignore */ }
         return parsed;
       }
     } catch {
@@ -78,10 +86,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!snapshot.empty) {
           const list: User[] = [];
           snapshot.forEach((docSnap) => {
-            const u = docSnap.data() as User;
+            const raw = docSnap.data() as Partial<User>;
+            const u: User = {
+              ...(raw as User),
+              id: docSnap.id,
+              name: typeof raw.name === 'string' ? raw.name : '',
+              email: typeof raw.email === 'string' ? raw.email : '',
+              role: normalizeAuthRole(raw.role),
+            };
             if (u.beltRank === 'Hitam (Pendekar)') {
               u.beltRank = 'Hitam';
-              updateDoc(doc(db, USERS_COLLECTION, u.id), { beltRank: 'Hitam' }).catch(() => {});
+              updateDoc(doc(db, USERS_COLLECTION, docSnap.id), { beltRank: 'Hitam' }).catch(() => {});
             }
             list.push(u);
           });
@@ -89,7 +104,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           // Ensure default admin accounts exist
           INITIAL_USERS.forEach(async (adminUser) => {
-            if (!list.some(u => u.email.toLowerCase() === adminUser.email.toLowerCase())) {
+            if (!list.some(u => (u.email || '').trim().toLowerCase() === adminUser.email.toLowerCase())) {
               try {
                 await setDoc(doc(db, USERS_COLLECTION, adminUser.id), adminUser);
               } catch {
@@ -100,13 +115,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           // Update current user if data was changed in cloud
           if (currentUser) {
-            const updated = list.find((u) => u.id === currentUser.id);
+            const updated =
+              list.find((u) => u.id === currentUser.id) ||
+              (currentUser.email
+                ? list.find((u) => (u.email || '').trim().toLowerCase() === currentUser.email.trim().toLowerCase())
+                : undefined);
             if (updated) {
-              if (updated.beltRank === 'Hitam (Pendekar)') {
-                updated.beltRank = 'Hitam';
-              }
-              setCurrentUser(updated);
-              localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(updated));
+              const normalizedUpdated: User = {
+                ...updated,
+                beltRank: updated.beltRank === 'Hitam (Pendekar)' ? 'Hitam' : updated.beltRank,
+                role: normalizeAuthRole(updated.role),
+              };
+              setCurrentUser(normalizedUpdated);
+              localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(normalizedUpdated));
             }
           }
         } else {
